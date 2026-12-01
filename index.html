@@ -164,6 +164,8 @@ svg{stroke-linecap:round;stroke-linejoin:round}
 .thsort .ar{font-size:11px;line-height:1;color:var(--sage);width:8px;flex:none}
 /* comprobante recibido al que todavía le falta el monto */
 .tag.pend-m{border-color:rgba(224,164,88,.45);color:var(--alert);background:rgba(224,164,88,.08);font-style:normal}
+/* factura recibida que todavía no se pagó */
+.tag.deb{border-color:rgba(14,155,181,.45);color:#0E7A90;background:rgba(14,155,181,.08);font-style:normal}
 .thsort.on .ar{opacity:1}
 .thsort:not(.on):hover .ar::before{content:'\2195';opacity:.45}
 /* control de orden para el teléfono: en pantalla grande se usan los títulos */
@@ -1326,6 +1328,7 @@ document.getElementById('bootLogo').src = LOGO;
         <button class="linkbtn" onclick="doSignOut()">Salir</button>
       </div>
     </div>
+    <div class="crumbs" id="crumbs" hidden></div>
     <div class="page" id="page"></div>
   </div>
   <nav id="bottomNav" aria-label="Navegación"></nav>
@@ -1336,6 +1339,27 @@ document.getElementById('bootLogo').src = LOGO;
 <div id="ask" class="ask" hidden></div>
 <div id="modal" class="modal-bg"><div class="modal"><h3 id="mTitle"></h3><div class="mb" id="mBody"></div><div class="mf" id="mFoot"></div></div></div>
 
+<style>
+/* Migas de pan y flecha de volver. Viven entre la barra de arriba y el
+   contenido, en su propio elemento, porque cada pantalla reescribe #page
+   entera y las borraría. */
+.crumbs{display:flex;align-items:center;gap:10px;padding:10px 26px 0;min-width:0}
+.crumbs[hidden]{display:none}
+.crumb-back{display:inline-flex;align-items:center;justify-content:center;
+  width:30px;height:30px;flex:0 0 auto;border:1px solid var(--line);border-radius:9px;
+  background:transparent;color:var(--ink-2);cursor:pointer;padding:0}
+.crumb-back:hover{background:var(--div);color:var(--ink)}
+.crumb-back svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+.crumb-trail{display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;color:var(--muted)}
+.crumb-trail button{background:none;border:0;padding:0;font:inherit;color:var(--muted);
+  cursor:pointer;white-space:nowrap}
+.crumb-trail button:hover{color:var(--ink);text-decoration:underline}
+.crumb-trail .aqui{color:var(--ink-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;max-width:46vw}
+.crumb-trail .sep{color:var(--faint);flex:0 0 auto}
+@media(max-width:640px){ .crumbs{padding:8px 16px 0} .crumb-trail{font-size:12px} }
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 'use strict';
@@ -1661,6 +1685,13 @@ let GA_FILTRO={cat:'',q:'',d1:null,d2:null,scope:'revigen'};
    complete la lectura de la factura o una persona. Mientras tanto se ve en la
    lista, para que nadie se olvide, pero no suma en ningún total: un gasto en
    cero sería mentira y un gasto inventado, peor. */
+/* Una factura puede llegar hoy y pagarse la semana que viene. Hasta que la
+   plata no sale no es un gasto: se ve en la lista con su importe, para que no
+   se olvide, pero no suma en ningún total ni va a la planilla.
+     spent_on = fecha de la factura · paid_on = cuándo salió la plata        */
+function porPagar(g){ return g && !sinCargar(g) && !g.paid_on; }
+/* Lo único que cuenta como gasto de verdad: tiene importe y ya se pagó. */
+function cuenta(g){ return g && !sinCargar(g) && !porPagar(g); }
 function sinCargar(g){ return g && (g.amount_ars===null || g.amount_ars===undefined || g.amount_ars===''); }
 function esPersonal(g){ return (g&&g.scope)==='personal'; }
 function gaSetScope(v){ GA_FILTRO.scope=v; negPintarGastos(); }
@@ -1828,7 +1859,7 @@ function programaCorto(pg){
 
 /* ---------- carga ---------- */
 async function negCargar(){
-  const [SET,VC,GV,IND,NT,PA,PG,GA] = await Promise.all([
+  const [SET,VC,GV,IND,NT,PA,PG,GA,PS] = await Promise.all([
     DB().from('business_settings').select('*').order('effective_from',{ascending:false}).limit(1),
     DB().from('vitc_administrations').select('id,patient_id,indication_id,dose_g,administered_at').is('deleted_at',null),
     DB().from('infusion_components_given').select('administration_id,name,unit,dose,given'),
@@ -1839,7 +1870,11 @@ async function negCargar(){
     DB().from('v_notas_clinicas').select('patient_id,discipline,created_at').is('deleted_at',null),
     DB().from('patients').select('id,full_name,created_at').is('deleted_at',null),
     DB().from('payments').select('*').is('deleted_at',null).order('paid_on',{ascending:false}),
-    DB().from('expenses').select('*').is('deleted_at',null).order('spent_on',{ascending:false})
+    DB().from('expenses').select('*').is('deleted_at',null).order('spent_on',{ascending:false}),
+    /* Qué filas ya se mandaron a la planilla. La escribe la tarea semanal; sin
+       esto la pantalla de P&L no tiene forma de saber qué falta y termina
+       mostrando lo mismo antes y después de sincronizar. */
+    DB().from('pnl_sync').select('tabla,row_id,synced_at')
   ]);
   const st=(SET.data||[])[0];
   SUP=Object.assign({},SUP_DEF,(st&&st.data)||{}); SUP_ID=st?st.id:null;
@@ -1847,11 +1882,15 @@ async function negCargar(){
   const compBy=groupBy((GV.data||[]).filter(c=>c.given!==false),'administration_id');
   const ses=(VC.data||[]).map(v=>{
     const i=indBy[v.indication_id]||{};
-    return {pid:v.patient_id, d:String(v.administered_at).slice(0,10), dose_g:v.dose_g,
+    return {id:v.id, pid:v.patient_id, d:String(v.administered_at).slice(0,10), dose_g:v.dose_g,
             vehKey:vehKey(i.vehicle,i.vitc_dilution_ml), comps:compBy[v.id]||[]};
   });
+  const ya={expenses:new Set(),payments:new Set(),vitc:new Set()}; let ultSync=null;
+  ((PS&&PS.data)||[]).forEach(r=>{ if(ya[r.tabla]) ya[r.tabla].add(r.row_id);
+    if(!ultSync || r.synced_at>ultSync) ultSync=r.synced_at; });
   NEG_DATA={ses, notas:NT.data||[], pacientes:PA.data||[], pagos:PG.data||[],
-             gastos:(GA&&GA.data)||[], gastosErr:(GA&&GA.error)?GA.error.message:null};
+             gastos:(GA&&GA.data)||[], gastosErr:(GA&&GA.error)?GA.error.message:null,
+             yaEnPlanilla:ya, ultSync, syncErr:(PS&&PS.error)?PS.error.message:null};
   return NEG_DATA;
 }
 
@@ -1936,7 +1975,7 @@ function negCalcular(){
   const altas=NEG_DATA.pacientes.filter(p=>dentro(String(p.created_at).slice(0,10))).length;
   /* Las compras personales facturadas a Revigen quedan afuera del P&L: la factura
      existe, el gasto no es del centro. Se revisan en la pestaña Gastos. */
-  const gastos=(NEG_DATA.gastos||[]).filter(g=>dentro(String(g.spent_on).slice(0,10)) && !esPersonal(g) && !sinCargar(g));
+  const gastos=(NEG_DATA.gastos||[]).filter(g=>dentro(String(g.spent_on).slice(0,10)) && !esPersonal(g) && cuenta(g));
   const gTot=gastos.reduce((a,g)=>a+(Number(g.amount_ars)||0),0);
   const gTotUsd=gastos.reduce((a,g)=>a+((Number(g.amount_usd)||0)||((Number(g.amount_ars)||0)/(Number(g.tc)||SUP.tc))),0);
   return {filas,dias,altas,d1,d2,gastos,
@@ -2127,7 +2166,7 @@ function negGrafico(){
   const tocar=k=>M[k]||(M[k]={c:0,g:0});
   (NEG_DATA.pagos||[]).forEach(x=>{ const f=String(x.paid_on).slice(0,10); if(f<d1||f>d2) return;
     tocar(mes(f)).c += usdDe(x.amount_usd,x.amount_ars,x.tc); });
-  (NEG_DATA.gastos||[]).forEach(x=>{ const f=String(x.spent_on).slice(0,10); if(f<d1||f>d2||esPersonal(x)||sinCargar(x)) return;
+  (NEG_DATA.gastos||[]).forEach(x=>{ const f=String(x.spent_on).slice(0,10); if(f<d1||f>d2||esPersonal(x)||!cuenta(x)) return;
     tocar(mes(f)).g += usdDe(x.amount_usd,x.amount_ars,x.tc); });
   const ks=Object.keys(M).sort().slice(-12);
   const sub=$('ngchSub');
@@ -2486,9 +2525,12 @@ function negPintarGastos(){
   });
   const nRev=enRango.filter(g=>!esPersonal(g)).length, nPer=enRango.length-nRev;
   const sc=GA_FILTRO.scope||'revigen';
+  const porPagarL=enRango.filter(porPagar), nPorPagar=porPagarL.length;
+  const debePagar=porPagarL.reduce((a,g)=>a+(Number(g.amount_ars)||0),0);
   const lista0 = sc==='todas' ? enRango
               : sc==='revisar' ? enRango.filter(g=>g.review_note)
               : sc==='sincargar' ? enRango.filter(sinCargar)
+              : sc==='porpagar' ? porPagarL
               : sc==='personal' ? enRango.filter(esPersonal)
               : enRango.filter(g=>!esPersonal(g));
   /* Cada clave de texto es exactamente lo que muestra la celda. Si la celda
@@ -2512,11 +2554,13 @@ function negPintarGastos(){
   const sh=$('gaScope');
   if(sh) sh.innerHTML = chip('revigen','De Revigen',nRev) + chip('personal','Personales con factura',nPer) +
     chip('todas','Todas',enRango.length) + (nRevisar?chip('revisar','⚠ Para revisar',nRevisar):'') +
+    (nPorPagar?chip('porpagar','🧾 Por pagar',nPorPagar):'') +
     (nSinCargar?chip('sincargar','⏳ Sin monto',nSinCargar):'');
   const sumU=l=>l.reduce((a,g)=>a+((Number(g.amount_usd)||0)||((Number(g.amount_ars)||0)/(Number(g.tc)||SUP.tc))),0);
   /* Todo lo que sigue se calcula sobre los que ya tienen monto. Los que
      llegaron como foto suelta siguen visibles en la lista pero no suman. */
-  const conMonto=lista.filter(g=>!sinCargar(g)), nPend=lista.length-conMonto.length;
+  const conMonto=lista.filter(cuenta);
+  const nPend=lista.filter(sinCargar).length, nDebe=lista.filter(porPagar).length;
   const tot=conMonto.reduce((a,g)=>a+(Number(g.amount_ars)||0),0), totU=sumU(conMonto);
   TC_PER = (tot>0 && totU>0) ? tot/totU : 0;
   const insL=conMonto.filter(g=>g.category==='Insumos y materia prima');
@@ -2527,12 +2571,18 @@ function negPintarGastos(){
     porQuien[k]=(porQuien[k]||0)+((Number(g.amount_usd)||0)||((Number(g.amount_ars)||0)/(Number(g.tc)||SUP.tc)));});
   const quienTxt=Object.keys(porQuien).sort((a,b)=>porQuien[b]-porQuien[a])
     .map(k=>(PAGADO[k]||k)+' '+negUSD(porQuien[k])).join(' · ')||'—';
-  const colaPend = nPend ? ' · '+nPend+' sin monto todavía' : '';
+  const colaPend = (nPend ? ' · '+nPend+' sin monto todavía' : '') +
+                   (nDebe ? ' · '+nDebe+' sin pagar' : '');
   $('gaKpis').innerHTML = sc==='personal'
     ? negKpi('Facturado a Revigen',negUSD(totU),negARS(tot)+' · '+conMonto.length+' factura'+(conMonto.length===1?'':'s')+colaPend)+
       negKpi('A nombre de quién',Object.keys(porQuien).length||'—',quienTxt)+
       negKpi('En efectivo',negUSD(efeU),negUSD(totU-efeU)+' electrónico')+
       negKpi('Fuera del P&L',negUSD(totU),'no cuenta como gasto del centro','hero')
+    : sc==='porpagar'
+    ? negKpi('Comprometido sin pagar',negUSD(debePagar/(SUP.tc||1)),negARS(debePagar)+' · '+nPorPagar+' factura'+(nPorPagar===1?'':'s'),'hero')+
+      negKpi('La más vieja',porPagarL.length?fmtDMShort(porPagarL.map(g=>String(g.spent_on)).sort()[0]):'—','fecha de la factura')+
+      negKpi('Gastos ya pagados del período',negUSD(totU),negARS(tot))+
+      negKpi('Qué falta','quién paga y cuándo','se cierra desde la fila o por Telegram')
     : negKpi(sc==='todas'?'Total, todo junto':'Gastos del período',negUSD(totU),negARS(tot)+' · '+conMonto.length+' movimiento'+(conMonto.length===1?'':'s')+colaPend)+
       negKpi('Insumos',negUSD(insU),tot?negPct(ins/tot)+' del total':'—')+
       negKpi('En efectivo',negUSD(efeU),negUSD(totU-efeU)+' electrónico')+
@@ -2543,6 +2593,7 @@ function negPintarGastos(){
       (esPersonal(g)?' <span class="tag per" title="Compra personal facturada a nombre de Revigen. No cuenta como gasto del centro.">personal</span>':'')+
       (g.receipt_drive_url?' <a class="cmp" href="'+esc(g.receipt_drive_url)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Ver el comprobante en Drive">📎</a>':
         (g.receipt_tg_file_id?' <span class="cmp pend" title="Comprobante recibido, todavía no archivado en Drive.">📎</span>':''))+
+      (porPagar(g)?' <span class="tag deb" title="Factura recibida, todavía impaga. No cuenta en los números hasta que salga la plata.">por pagar</span>':'')+
       (g.review_note?' <span class="tag rev" title="'+esc(g.review_note)+'">revisar</span>':'')+'</td>'+
     '<td><span class="tag">'+esc(g.category||'Sin categoría')+'</span></td>'+
     '<td>'+esc(PAGADO[g.paid_by]||g.paid_by||'—')+'</td>'+
@@ -2559,12 +2610,16 @@ function negPintarGastos(){
       (nPer&&sc!=='todas'?' · '+nPer+' factura'+(nPer===1?'':'s')+' personal'+(nPer===1?'':'es')+' aparte':'');
   uxNums($('gaKpis')); uxCardify($('page'));
 }
+function gxPagoEstado(){
+  const impaga = $('gxEstado').value==='porpagar';
+  ['gxPagoF','gxQuien'].forEach(k=>{ const e=$(k); if(e) e.disabled=impaga; });
+}
 function gaModal(id){
   const g=id?((NEG_DATA.gastos||[]).find(x=>x.id===id)||{}):{};
   const hoy=todayLocal();
   modalOpen(id?'Gasto':'Cargar un gasto',
     '<div class="grid g2">'+
-      '<div class="field"><label for="gxFecha">Fecha</label><input id="gxFecha" type="date" value="'+(g.spent_on?String(g.spent_on).slice(0,10):hoy)+'"></div>'+
+      '<div class="field"><label for="gxFecha">Fecha de la factura</label><input id="gxFecha" type="date" value="'+(g.spent_on?String(g.spent_on).slice(0,10):hoy)+'"></div>'+
       '<div class="field"><label for="gxMonto">Monto en pesos *</label><input id="gxMonto" inputmode="decimal" value="'+(g.amount_ars?esES(Math.round(g.amount_ars)):'')+'"></div>'+
     '</div>'+
     '<div class="field"><label for="gxConc">Concepto *</label><input id="gxConc" value="'+esc(g.concept||'')+'" placeholder="Ej: vitamina C Farmados"></div>'+
@@ -2574,13 +2629,23 @@ function gaModal(id){
       '<option value="revigen"'+(esPersonal(g)?'':' selected')+'>De Revigen · entra en el P&amp;L</option>'+
       '<option value="personal"'+(esPersonal(g)?' selected':'')+'>Personal, facturado a Revigen · no entra en el P&amp;L</option>'+
       '</select><div class="tc-hint">Elegí «personal» cuando la compra es de ustedes y sólo pidieron la factura a nombre de Revigen. Queda registrada y visible, pero fuera del margen.</div></div>'+
-    '<div class="grid g3">'+
-      '<div class="field"><label for="gxQuien">Lo pagó *</label><select id="gxQuien">'+
+    (function(){ const impaga = id ? porPagar(g) : false;
+      return '<div class="grid g3">'+
+      '<div class="field"><label for="gxEstado">Estado</label><select id="gxEstado" onchange="gxPagoEstado()">'+
+        '<option value="pagado"'+(impaga?'':' selected')+'>Ya se pagó</option>'+
+        '<option value="porpagar"'+(impaga?' selected':'')+'>Por pagar</option>'+
+        '</select></div>'+
+      '<div class="field"><label for="gxPagoF">Fecha de pago</label>'+
+        '<input id="gxPagoF" type="date" value="'+(g.paid_on?String(g.paid_on).slice(0,10):hoy)+'"'+(impaga?' disabled':'')+'></div>'+
+      '<div class="field"><label for="gxQuien">Lo pagó</label><select id="gxQuien"'+(impaga?' disabled':'')+'>'+
         Object.keys(PAGADO).map(k=>'<option value="'+k+'"'+((g.paid_by||'revigen')===k?' selected':'')+'>'+PAGADO[k]+'</option>').join('')+'</select></div>'+
+      '</div>'+
+      '<div class="tc-hint" style="margin:-6px 0 12px">Mientras esté «por pagar» la factura se ve en la lista pero no suma en ningún número ni va a la planilla. Se cuenta el día que sale la plata.</div>'+
+      '<div class="grid g2">'+
       '<div class="field"><label for="gxMedio">Medio</label><select id="gxMedio">'+
         Object.keys(MEDIOS).map(k=>'<option value="'+k+'"'+((g.method||'electronico')===k?' selected':'')+'>'+MEDIOS[k].n+'</option>').join('')+'</select></div>'+
       '<div class="field"><label for="gxTc">Tipo de cambio</label><input id="gxTc" inputmode="decimal" value="'+esES(Number(g.tc)||SUP.tc)+'">'+(Number(g.tc)?'':tcHint())+'</div>'+
-    '</div>'+
+      '</div>'; })()+
     (g.review_note?'<div class="callout" style="margin:0 0 12px"><p><b>Para revisar.</b> '+esc(g.review_note)+'</p></div>':'')+
     (function(){
       if(!g.receipt_drive_url && !g.receipt_tg_file_id) return '';
@@ -2604,9 +2669,14 @@ function gaModal(id){
       const conc=($('gxConc').value||'').trim();
       if(!conc){ toast('Poné el concepto'); return false; }
       const tc=parseFloat(String($('gxTc').value).replace(/\./g,'').replace(',','.'))||SUP.tc;
+      const impaga = $('gxEstado') && $('gxEstado').value==='porpagar';
       const rec={spent_on:$('gxFecha').value||hoy, concept:conc, category:$('gxCat').value||null,
-        paid_by:$('gxQuien').value, method:$('gxMedio').value, scope:$('gxScope').value||'revigen',
+        paid_on: impaga ? null : ($('gxPagoF').value || hoy),
+        paid_by: impaga ? null : $('gxQuien').value,
+        method:$('gxMedio').value, scope:$('gxScope').value||'revigen',
         amount_ars:Math.round(ars), amount_usd:Math.round(ars/tc*100)/100, tc:tc};
+      /* si se la marca como pagada y la nota era la de «sin pagar», se limpia sola */
+      if(!impaga && /sin pagar|impaga/i.test(String(g.review_note||''))) rec.review_note=null;
       let error;
       if(id){ rec.updated_at=new Date().toISOString(); ({error}=await DB().from('expenses').update(rec).eq('id',id)); }
       else  { rec.source='manual'; rec.created_by=ME.user_id; ({error}=await DB().from('expenses').insert(rec)); }
@@ -2623,31 +2693,47 @@ async function renderPL(){
   try{ await negCargar(); }
   catch(e){ p.innerHTML='<div class="callout"><p>'+esc(e.message||'No se pudo cargar')+'</p></div>'; return; }
   if(curView!=='pl') return;
-  /* qué se mandaría en la próxima sincronización: todo lo que entró desde el viernes pasado */
-  const hoy=new Date(), d=hoy.getDay(), atras=(d+2)%7||7;
-  const desde=ymd(new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()-atras));
-  const pagos=(NEG_DATA.pagos||[]).filter(x=>String(x.paid_on).slice(0,10)>=desde);
-  const gastos=(NEG_DATA.gastos||[]).filter(x=>String(x.spent_on).slice(0,10)>=desde && !sinCargar(x));
-  const ses=(NEG_DATA.ses||[]).filter(x=>x.d>=desde);
+  /* Lo que FALTA mandar a la planilla.
+     Hasta ahora esto se calculaba como «todo lo que entró desde el viernes
+     pasado», que no es lo mismo: la app no tenía forma de saber qué ya se
+     había mandado, así que después de sincronizar seguía mostrando las mismas
+     filas, como si no hubiera pasado nada. Ahora la tarea deja la marca en la
+     base, en pnl_sync, y acá se lee: esta pantalla queda vacía cuando está
+     todo al día, que es la única manera de que sirva para algo. */
+  const ya=(NEG_DATA.yaEnPlanilla)||{expenses:new Set(),payments:new Set(),vitc:new Set()};
+  /* Lo que salió de la propia planilla en la carga inicial nunca vuelve a ella. */
+  const pagos=(NEG_DATA.pagos||[]).filter(x=>!ya.payments.has(x.id) &&
+    !/^Importado de la planilla/.test(String(x.notes||'')));
+  const gastos=(NEG_DATA.gastos||[]).filter(x=>!ya.expenses.has(x.id) &&
+    x.source!=='planilla' && cuenta(x) && !esPersonal(x));
+  const ses=(NEG_DATA.ses||[]).filter(x=>!ya.vitc.has(x.id));
   const diasInf=new Set(ses.map(x=>x.d)).size;
+  const nada=!pagos.length && !gastos.length && !ses.length;
+  const ult=NEG_DATA.ultSync?fmt(String(NEG_DATA.ultSync).slice(0,10)):null;
   const sum=(l,k)=>l.reduce((a,x)=>a+(Number(x[k])||0),0);
   const fila=(h,q,n,m,u)=>'<tr><td><span class="tag">'+h+'</span></td><td class="meta">'+q+'</td>'+
     '<td class="n">'+n+'</td><td class="n">'+(m==null?'—':dual(m,u))+'</td></tr>';
   p.innerHTML=
    '<div class="phead-page"><div><h1>P&amp;L</h1>'+
-     '<p class="sub">Todos los viernes se agregan las filas nuevas a la planilla.</p></div></div>'+
+     '<p class="sub">La planilla se carga sola los viernes. Si hace falta antes, pedíselo al bot '+
+     'de gastos: <b>«cargá los gastos al P&amp;L»</b>.</p></div></div>'+
+   (NEG_DATA.syncErr?'<div class="callout"><p>No pude leer qué se mandó ya a la planilla ('+
+     esc(NEG_DATA.syncErr)+'), así que la lista de abajo puede incluir filas que ya están.</p></div>':'')+
    '<section class="card"><div class="sec">'+
-     '<div class="sec-h"><span class="sec-t">Lo que va en la próxima sincronización</span>'+
-       '<span class="meta">desde el '+fmt(desde)+'</span></div>'+
-     '<div class="scroll"><table class="tbl neg-t"><thead><tr><th>Hoja</th><th>Qué se agrega</th>'+
+     '<div class="sec-h"><span class="sec-t">Lo que falta mandar a la planilla</span>'+
+       '<span class="meta">'+(ult?'última fila enviada el '+ult:'todavía sin sincronizar')+'</span></div>'+
+     (nada
+      ? '<p class="meta" style="margin:4px 2px 0;line-height:1.7">Está todo mandado: no hay '+
+        'ninguna fila esperando. Lo que cargues de ahora en adelante aparece acá.</p>'
+      : '<div class="scroll"><table class="tbl neg-t"><thead><tr><th>Hoja</th><th>Qué se agrega</th>'+
        '<th class="n">Filas</th><th class="n">Monto</th></tr></thead><tbody>'+
-       fila('Ingresos','Cobros de la semana, cada uno a su tipo de cambio',pagos.length,
+       fila('Ingresos','Cobros que todavía no están en la planilla',pagos.length,
             sum(pagos,'amount_ars'),sum(pagos,'amount_usd'))+
-       fila('Gastos','Lo que entró por el grupo de Telegram y lo cargado a mano',gastos.length,
+       fila('Gastos','Pagados y con quién los pagó; sin los personales ni los que están por pagar',gastos.length,
             sum(gastos,'amount_ars'),sum(gastos,'amount_usd'))+
        fila('Honorarios profesionales','Enfermería de los días en que hubo infusión',diasInf,
             diasInf*SUP.enf_hora*SUP.horas_sesion)+
-       '</tbody></table></div>'+
+       '</tbody></table></div>')+
      '<div class="savebar" style="margin-top:14px"><a class="btn primary sm" href="'+PL_URL+'" target="_blank" rel="noopener">Abrir la planilla</a></div>'+
      '<p class="meta" style="margin:12px 0 0;line-height:1.7">La hoja <b>Análisis</b> no se toca: sigue sumando sola desde Ingresos y Gastos. '+
      'La tarea nunca reescribe ni duplica filas ya mandadas; si una semana falla, queda pendiente y se avisa.</p>'+
@@ -3042,6 +3128,109 @@ function updateTop(){
 }
 
 /* ---------- navegación ---------- */
+/* ===================== RUTAS, VOLVER Y MIGAS =====================
+   Hasta acá la app era una sola dirección: se navegaba por dentro y la barra
+   del navegador nunca cambiaba, así que «atrás» se iba del sitio y no había
+   forma de compartir un link a una pantalla. Ahora cada pantalla tiene su
+   dirección.
+
+   Las pestañas de la ficha se escriben con replaceState: quedan en la
+   dirección —sirve para recargar o pasar el link— pero no suman un paso al
+   historial. Así «atrás» sale de la ficha de una, en vez de hacerte recorrer
+   para atrás las cinco pestañas que miraste.
+
+   Para que /pacientes funcione al recargar hace falta que el servidor
+   devuelva index.html en cualquier dirección: eso lo resuelve el vercel.json
+   que va al lado de este archivo. Abierto como archivo suelto (file://) el
+   navegador no deja tocar la dirección, así que ahí el ruteo se apaga solo y
+   la app sigue andando igual. */
+const RUTEO = location.protocol==='http:'||location.protocol==='https:';
+const RUTAS={inicio:'',pacientes:'pacientes',agenda:'agenda',calidad:'calidad',
+  equipo:'equipo',archivados:'archivados',catalogo:'catalogo',
+  negocio:'negocio',ingresos:'ingresos',gastos:'gastos',pl:'pl'};
+const VISTA_DE={}; Object.keys(RUTAS).forEach(k=>VISTA_DE[RUTAS[k]]=k);
+const TIT={inicio:'Inicio',pacientes:'Pacientes',agenda:'Agenda',calidad:'Calidad de vida',
+  equipo:'Equipo',archivados:'Archivados',catalogo:'Catálogo',
+  negocio:'Negocio',ingresos:'Ingresos',gastos:'Gastos',pl:'P&L',ficha:'Ficha'};
+const PADRE={pacientes:'inicio',agenda:'inicio',calidad:'inicio',equipo:'inicio',
+  archivados:'inicio',catalogo:'inicio',ficha:'pacientes',
+  ingresos:'negocio',gastos:'negocio',pl:'negocio'};
+const TABS_FICHA=['resumen','hc','trat','docs','audit'];
+const ATRAS_SVG='<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>';
+
+let RUTA_N=0;          // cuántos pasos llevamos dentro de la app
+let APLICANDO=false;   // la pantalla la pidió el navegador: no volver a empujarla
+
+function rutaActual(){
+  if(curView==='ficha' && CUR) return '/paciente/'+CUR.id+'/'+(curTab||'resumen');
+  return '/'+(RUTAS[curView]||'');
+}
+/* Se llama después de cada cambio de pantalla. `reemplazar` es para los
+   cambios que no merecen un paso de historial propio, como las pestañas. */
+function trasNavegar(reemplazar){
+  if(RUTEO && !APLICANDO){
+    const url=rutaActual();
+    if(url!==location.pathname){
+      if(reemplazar){ history.replaceState({n:RUTA_N},'',url); }
+      else { RUTA_N++; history.pushState({n:RUTA_N},'',url); }
+    }else{
+      history.replaceState({n:RUTA_N},'',url);
+    }
+  }
+  pintarMigas();
+}
+/* Al revés: el navegador nos da una dirección y hay que mostrarla. */
+async function aplicarRuta(path){
+  const partes=String(path||'/').replace(/^\/+|\/+$/g,'').split('/');
+  APLICANDO=true;
+  try{
+    if(partes[0]==='paciente' && partes[1]){
+      await openPatient(partes[1], partes[2]);
+    }else{
+      const v=VISTA_DE[partes[0]||''];
+      navigate(v||'inicio');
+    }
+  }catch(e){ navigate('inicio'); }
+  APLICANDO=false;
+  pintarMigas();
+}
+window.addEventListener('popstate',function(e){
+  RUTA_N=(e.state&&e.state.n)||0;
+  if(!ME) return;                       // todavía no entró: no hay nada que mostrar
+  aplicarRuta(location.pathname);
+});
+
+/* El camino hasta donde estás parado. El último es la pantalla actual. */
+function migas(){
+  const cad=[]; let v=curView;
+  while(v){ cad.unshift(v); v=PADRE[v]; }
+  return cad.map(function(x){
+    return {vista:x, t:(x==='ficha'&&CUR)?(CUR.full_name||'Ficha'):(TIT[x]||x)};
+  });
+}
+function pintarMigas(){
+  const el=$('crumbs'); if(!el) return;
+  const m=migas(), hayAtras=RUTA_N>0||m.length>1;
+  if(!hayAtras && m.length<=1){ el.hidden=true; el.innerHTML=''; return; }
+  el.hidden=false;
+  el.innerHTML=
+    (hayAtras?'<button class="crumb-back" onclick="volver()" title="Volver" aria-label="Volver">'+ATRAS_SVG+'</button>':'')+
+    '<nav class="crumb-trail" aria-label="Dónde estás">'+
+      m.map(function(x,i){
+        return i===m.length-1
+          ? '<span class="aqui" aria-current="page">'+esc(x.t)+'</span>'
+          : '<button onclick="navigate(\''+x.vista+'\')">'+esc(x.t)+'</button><span class="sep">›</span>';
+      }).join('')+
+    '</nav>';
+}
+/* La flecha usa el historial cuando hay de dónde volver; si entraste directo
+   por un link, sube un nivel, que es lo que la persona espera igual. */
+function volver(){
+  if(RUTA_N>0){ history.back(); return; }
+  const m=migas();
+  if(m.length>1) navigate(m[m.length-2].vista);
+}
+
 function navigate(view){
   curView=view;
   if(view!=='ficha'){ const q=$('q'); if(q) q.placeholder='Buscar paciente, documento o N° de historia'; }
@@ -3059,6 +3248,7 @@ function navigate(view){
   else if(view==='ingresos'){ if(can.negocio()) renderIngresos(); else navigate('inicio'); }
   else if(view==='gastos'){ if(can.negocio()) renderGastos(); else navigate('inicio'); }
   else if(view==='pl'){ if(can.negocio()) renderPL(); else navigate('inicio'); }
+  trasNavegar(false);
   window.scrollTo(0,0);
 }
 
@@ -3157,7 +3347,10 @@ async function loadMe(){
   await loadDirectory();
   screen('app');
   updateTop(); setInterval(updateTop,60000);
-  navigate('inicio');
+  /* Entra por donde diga la dirección: así un link a una ficha abre esa ficha
+     después del login, y recargar deja la pantalla donde estaba. */
+  if(RUTEO) history.replaceState({n:0},'',location.pathname);
+  await aplicarRuta(RUTEO?location.pathname:'/');
 }
 async function loadDirectory(){
   const {data}=await DB().from('staff').select('user_id,full_name,role');
@@ -3748,10 +3941,20 @@ async function doCreatePatient(last,first,dtype,doc,birth,phone,cov){
 
 
 /* ===================== FICHA ===================== */
-async function openPatient(id){
+async function openPatient(id, tab){
   const {data,error}=await DB().from('patients').select('*').eq('id',id).single();
   if(error){toast(error.message);return;}
-  CUR=data; FCALC=null; curView='ficha'; curTab=(ME.role==='enfermeria'?'trat':'hc'); HC_BASE_OPEN=false; TL_FILTER='todo'; EVOL_PROF='all'; buildRail();
+  /* `tab` sólo llega cuando la ficha se abre desde una dirección; si es
+     cualquier cosa se ignora y vale la de siempre. */
+  const porDefecto=(ME.role==='enfermeria'?'trat':'hc');
+  CUR=data; FCALC=null; curView='ficha';
+  curTab=(tab && TABS_FICHA.indexOf(tab)>=0) ? tab : porDefecto;
+  HC_BASE_OPEN=false; TL_FILTER='todo'; EVOL_PROF='all'; buildRail();
+  /* La dirección se empuja ANTES de dibujar: renderFicha llama a setTab, que
+     reemplaza la dirección para dejar la pestaña escrita, y si eso pasara
+     primero este paso no tendría nada que empujar y la ficha no quedaría en el
+     historial. */
+  trasNavegar(false);
   await renderFicha();
   window.scrollTo(0,0);
 }
@@ -4001,6 +4204,7 @@ function setTab(t){
   document.querySelectorAll('#tabBar button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const map={resumen:renderResumen,hc:renderHC,trat:renderTrat,docs:renderDocs,audit:renderAudit};
   (map[t]||renderResumen)();
+  trasNavegar(true);
 }
 
 
