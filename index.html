@@ -1360,6 +1360,78 @@ document.getElementById('bootLogo').src = LOGO;
 .crumb-trail .sep{color:var(--faint);flex:0 0 auto}
 @media(max-width:640px){ .crumbs{padding:8px 16px 0} .crumb-trail{font-size:12px} }
 </style>
+<style>
+/* ---- Plan mensual de infusiones ----
+   La grilla es el mes del paciente de un vistazo. El color dice de dónde sale
+   cada sesión: verde = la generó el molde, ámbar = alguien la ajustó a mano y
+   el molde no la pisa, gris = ya se dio. */
+.pl-molde{display:flex;flex-wrap:wrap;gap:9px;align-items:center;background:var(--panel-2);
+  border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:15px}
+.pl-molde b{font-size:16px}
+.pl-pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
+  border-radius:999px;padding:4px 11px;font-size:13px;color:var(--ink-2)}
+.pl-pill.esc{border-color:#BFD7BE;background:#EDF5EC;color:#2F5A2E}
+.pl-nav{display:flex;align-items:center;gap:8px}
+.pl-nav button{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  width:28px;height:28px;cursor:pointer;color:var(--ink-2);font:inherit;line-height:1;padding:0}
+.pl-nav button:hover{background:var(--div)}
+.pl-dows{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-bottom:7px}
+.pl-dows span{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);text-align:center}
+.pl-mes{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.pl-dia{min-height:78px;border:1px solid var(--div);border-radius:11px;padding:6px 7px;
+  background:var(--panel);position:relative}
+.pl-dia.off{background:transparent;border-color:transparent}
+.pl-dia .n{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.pl-dia.hoy{box-shadow:0 0 0 2px #CFE3CD inset}
+.pl-dia.hoy .n{color:var(--vital);font-weight:700}
+.pl-ses{margin-top:5px;border-radius:9px;padding:5px 7px;font-size:12px;line-height:1.3;width:100%;
+  text-align:left;background:#EDF5EC;border:1px solid #CFE3CD;color:#27492A;cursor:pointer;font-family:inherit}
+.pl-ses:hover{filter:brightness(.97)}
+.pl-ses .d{font-weight:700;font-size:14px;display:block;letter-spacing:-.01em}
+.pl-ses .x{display:block;margin-top:1px;opacity:.85}
+.pl-ses.mod{background:#FBF1E1;border-color:#EBD6B6;color:#7A4A10}
+.pl-ses.hecha{background:var(--panel-2);border-color:var(--line);color:var(--muted)}
+.pl-ses.cancel{background:transparent;border-style:dashed;color:var(--faint);text-decoration:line-through}
+.pl-marca{position:absolute;top:6px;right:7px;font-size:11px;line-height:1}
+.pl-leyenda{display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:13px}
+.pl-leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+/* ---- Banda de caja ----
+   Tres números arriba de todo. El color del borde no decora: dice si el
+   número es confiable. Sin saldo inicial o sin conciliar hace mucho, lo que
+   se muestra es un movimiento acumulado, no un saldo, y tiene que notarse. */
+.caja{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:14px;
+  background:var(--panel);overflow:hidden;margin-bottom:16px}
+.caja.dudosa{border-color:#EBD6B6}
+.caja .c{flex:1 1 150px;padding:14px 18px;border-right:1px solid var(--div);min-width:0}
+.caja .c:last-child{border-right:0}
+.caja .k{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
+.caja .v{font-size:25px;font-weight:700;letter-spacing:-.02em;margin-top:3px;font-variant-numeric:tabular-nums}
+.caja .s{font-size:12px;color:var(--muted);margin-top:2px}
+.caja .c.tot{background:var(--panel-2)}
+.caja-pie{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+  padding:10px 18px;border-top:1px solid var(--div);background:var(--panel-2);font-size:13px;color:var(--muted)}
+.caja-pie .ad{color:#7A4A10;font-weight:600}
+.hoy-av{display:flex;gap:9px;align-items:flex-start;border-radius:10px;padding:10px 12px;
+  font-size:13.5px;margin-bottom:9px;line-height:1.5}
+.hoy-av.crit{background:#FDECEA;border:1px solid #F3C9C2;color:#8E1C15}
+.hoy-av.warn{background:#FBF1E1;border:1px solid #EBD6B6;color:#7A4A10}
+.hoy-av.info{background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2)}
+.pl-dows-pick{display:flex;gap:6px;flex-wrap:wrap}
+.pl-dows-pick button{border:1px solid var(--line);background:var(--panel);border-radius:9px;
+  padding:7px 11px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink-2)}
+.pl-dows-pick button.on{background:var(--vital);border-color:var(--vital);color:#fff}
+.pl-comp{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--div);font-size:14px}
+.pl-comp:last-child{border-bottom:0}
+.pl-comp .nm{flex:1;min-width:0}
+.pl-comp .ds{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.pl-comp .qt{background:none;border:0;color:var(--crit);cursor:pointer;font:inherit;padding:0 2px}
+@media(max-width:640px){
+  .pl-dia{min-height:62px;padding:5px}
+  .pl-ses{font-size:11px;padding:4px 5px}
+  .pl-ses .d{font-size:13px}
+  .pl-ses .x{display:none}
+}
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 'use strict';
@@ -1673,7 +1745,10 @@ const SUP_DEF={tc:1580, enf_hora:20000, horas_sesion:3, nutricion:40000, psico:4
   iva:.21, iibb:.03, banco:.006, ganancias:.25, banco_computable:.33,
   vitc_g:237.67, magnesio_ml:692.2, procaina_ml:122, dmso_ml:181,
   agua500:7600, agua1000:10900, fis500:3800, fis1000:6200, descartables:3365.56,
-  dias_aviso:7};
+  dias_aviso:7,
+  /* Gramos de vitamina C por ml de la solución. Al 50% son 0,5: la enfermera
+     mide en ml, no en gramos, así que todo lo que ella lee se convierte. */
+  vitc_conc_g_ml:0.5, qlq_cada_dias:14};
 
 let SUP=Object.assign({},SUP_DEF), SUP_ID=null, NEG_DATA=null;
 let NEG_D1=null, NEG_D2=null;                 // rango elegido a mano
@@ -2025,6 +2100,182 @@ function negRepintar(){
   else if(curView==='ingresos') negPintarIngresos();
   else if(curView==='gastos') negPintarGastos();
 }
+
+/* ===================== CAJA =====================
+   Cuánto hay en efectivo y cuánto en el banco, siempre arriba de Negocio.
+
+   El punto delicado es no mentir. «Ingresos menos gastos» es el FLUJO; el
+   SALDO necesita además el punto de partida y todo lo que mueve plata sin ser
+   ni ingreso ni gasto: depósitos, extracciones, lo que Revigen le devuelve a
+   un socio, aportes, comisiones del banco. Mientras falte el saldo inicial la
+   banda dice «movido desde el 1/11» y no «saldo», porque son cosas distintas
+   y confundirlas es peor que no mostrar nada. */
+let CAJA=null;
+async function cargarCaja(){
+  const {data,error}=await DB().rpc('caja_estado');
+  if(error){ CAJA=null; return error.message; }
+  CAJA=data||null; return null;
+}
+async function pintarCaja(){
+  const h=$('cajaBanda'); if(!h) return;
+  const err=await cargarCaja();
+  if(err||!CAJA){ h.innerHTML=''; return; }
+  const c=CAJA, firme=c.tiene_apertura;
+  const dias=c.dias_sin_conciliar;
+  const viejo = firme && (dias===null || dias>=7);
+  const rot = firme ? 'Saldo' : 'Movido';
+  const deuda=(Number(c.deuda_mati)||0)+(Number(c.deuda_ivan)||0);
+  h.innerHTML='<div class="caja'+((!firme||viejo)?' dudosa':'')+'">'+
+    '<div class="c"><div class="k">'+rot+' en efectivo</div><div class="v">'+negARS(c.efectivo)+'</div>'+
+      '<div class="s">caja del centro</div></div>'+
+    '<div class="c"><div class="k">'+rot+' en Galicia</div><div class="v">'+negARS(c.banco)+'</div>'+
+      '<div class="s">cobros y pagos electrónicos</div></div>'+
+    '<div class="c tot"><div class="k">'+rot+' total</div><div class="v">'+negARS(c.total)+'</div>'+
+      '<div class="s">'+(firme?'desde la última conciliación':'desde el '+fmt(c.desde))+'</div></div>'+
+    (deuda>0?'<div class="c"><div class="k">Se les debe a los socios</div><div class="v">'+negARS(deuda)+'</div>'+
+      '<div class="s">'+(Number(c.deuda_mati)>0?'Mati '+negARS(c.deuda_mati):'')+
+      (Number(c.deuda_mati)>0&&Number(c.deuda_ivan)>0?' · ':'')+
+      (Number(c.deuda_ivan)>0?'Iván '+negARS(c.deuda_ivan):'')+'</div></div>':'')+
+    '<div class="caja-pie" style="flex-basis:100%">'+
+      '<span>'+
+        (!firme
+          ? '<span class="ad">Esto es lo que se movió, no el saldo.</span> Falta cuánto había en la caja y en el Galicia el '+fmt(c.desde)+'.'
+          : (c.ultima_conciliacion
+              ? 'Verificado contra la realidad el '+fmt(c.ultima_conciliacion)+
+                (dias>=7?' · <span class="ad">hace '+dias+' días</span>':' · hace '+dias+' día'+(dias===1?'':'s'))
+              : '<span class="ad">Nunca se verificó contra la realidad.</span>'))+
+      '</span>'+
+      '<span style="display:flex;gap:12px;flex-wrap:wrap">'+
+        (firme?'':'<button class="linkbtn" onclick="cajaApertura()">Cargar el saldo inicial</button>')+
+        '<button class="linkbtn" onclick="cajaMovimiento()">Registrar un movimiento</button>'+
+        (firme?'<button class="linkbtn" onclick="cajaConciliar()">Conciliar</button>':'')+
+      '</span>'+
+    '</div></div>';
+}
+
+/* ---------- el saldo inicial ---------- */
+function cajaApertura(){
+  modalOpen('Saldo inicial al '+fmt(CAJA.desde),
+    '<p class="meta" style="margin:0 0 14px;line-height:1.6">Cuánto había en cada lado el '+fmt(CAJA.desde)+', '+
+      'antes del primer movimiento que tiene cargado el sistema. Desde ahí todo cierra solo.</p>'+
+    '<div class="grid g2">'+
+      '<div class="field"><label for="apEf">En efectivo</label><input id="apEf" inputmode="decimal" placeholder="0"></div>'+
+      '<div class="field"><label for="apBc">En el Galicia</label><input id="apBc" inputmode="decimal" placeholder="0"></div>'+
+    '</div>'+
+    '<p class="meta" style="margin:6px 0 0;line-height:1.6">Si no te acordás de alguno con exactitud, poné lo más aproximado '+
+      'que tengas y conciliá hoy mismo: el ajuste queda registrado y de ahí en adelante el número es exacto.</p>',
+    'Guardar', async()=>{
+      const n=v=>{ const x=parseFloat(String(v||'').replace(/\./g,'').replace(',','.')); return isFinite(x)?x:0; };
+      const ef=n($('apEf').value), bc=n($('apBc').value);
+      const filas=[{fecha:CAJA.desde,cuenta:'efectivo',tipo:'apertura',monto:ef,concepto:'Saldo inicial'},
+                   {fecha:CAJA.desde,cuenta:'banco',   tipo:'apertura',monto:bc,concepto:'Saldo inicial'}];
+      const {error}=await DB().from('caja_movimientos').insert(filas);
+      if(error){ toast(error.message); return false; }
+      toast('Saldo inicial cargado'); await pintarCaja(); return true;
+    });
+}
+
+/* ---------- un movimiento que no es ni cobro ni gasto ---------- */
+function cajaMovimiento(){
+  modalOpen('Registrar un movimiento',
+    '<p class="meta" style="margin:0 0 14px;line-height:1.6">Para lo que mueve plata sin ser un cobro ni un gasto. '+
+      'Los cobros y los gastos ya entran solos desde sus pantallas: no hay que cargarlos acá.</p>'+
+    '<div class="field"><label for="cmTipo">Qué pasó</label><select id="cmTipo" onchange="cajaTipoCambio()">'+
+      '<option value="deposito">Deposité efectivo en el Galicia</option>'+
+      '<option value="extraccion">Extraje del Galicia</option>'+
+      '<option value="reposicion">Revigen le devolvió plata a un socio</option>'+
+      '<option value="aporte">Un socio puso plata en Revigen</option>'+
+      '<option value="comision">Comisión o impuesto que debitó el banco</option>'+
+      '<option value="otro">Otro</option></select></div>'+
+    '<div class="grid g2">'+
+      '<div class="field"><label for="cmMonto">Monto</label><input id="cmMonto" inputmode="decimal" placeholder="0"></div>'+
+      '<div class="field"><label for="cmFecha">Fecha</label><input id="cmFecha" type="date" value="'+ymd(new Date())+'"></div>'+
+    '</div>'+
+    '<div class="grid g2">'+
+      '<div class="field" id="cmCuentaF"><label for="cmCuenta">De dónde sale o entra</label>'+
+        '<select id="cmCuenta"><option value="efectivo">Efectivo</option><option value="banco">Galicia</option></select></div>'+
+      '<div class="field" id="cmSocioF" hidden><label for="cmSocio">Qué socio</label>'+
+        '<select id="cmSocio"><option value="mati">Matías</option><option value="ivan">Iván</option></select></div>'+
+    '</div>'+
+    '<div class="field"><label for="cmNota">Nota</label><input id="cmNota" placeholder="Opcional"></div>',
+    'Registrar', guardarMovimiento);
+  cajaTipoCambio();
+}
+function cajaTipoCambio(){
+  const t=$('cmTipo').value;
+  const socio=(t==='reposicion'||t==='aporte');
+  $('cmSocioF').hidden=!socio;
+  /* En un depósito o una extracción la cuenta no se elige: sale de una y entra
+     a la otra, y se guardan las dos patas para que cada saldo cierre solo. */
+  $('cmCuentaF').hidden=(t==='deposito'||t==='extraccion'||t==='comision');
+}
+async function guardarMovimiento(){
+  const n=v=>{ const x=parseFloat(String(v||'').replace(/\./g,'').replace(',','.')); return isFinite(x)?x:0; };
+  const t=$('cmTipo').value, m=Math.abs(n($('cmMonto').value)), f=$('cmFecha').value;
+  const nota=$('cmNota').value.trim()||null, socio=$('cmSocio')?$('cmSocio').value:null;
+  if(!(m>0)){ toast('Poné el monto'); return false; }
+  if(!f){ toast('Poné la fecha'); return false; }
+  let filas=[];
+  if(t==='deposito'){
+    const par=crypto.randomUUID();
+    filas=[{fecha:f,cuenta:'efectivo',tipo:t,monto:-m,concepto:'Depósito en el Galicia',par_id:par,nota:nota},
+           {fecha:f,cuenta:'banco',   tipo:t,monto: m,concepto:'Depósito desde la caja', par_id:par,nota:nota}];
+  }else if(t==='extraccion'){
+    const par=crypto.randomUUID();
+    filas=[{fecha:f,cuenta:'banco',   tipo:t,monto:-m,concepto:'Extracción',          par_id:par,nota:nota},
+           {fecha:f,cuenta:'efectivo',tipo:t,monto: m,concepto:'Extracción a la caja',par_id:par,nota:nota}];
+  }else if(t==='comision'){
+    filas=[{fecha:f,cuenta:'banco',tipo:t,monto:-m,concepto:'Comisión o impuesto bancario',nota:nota}];
+  }else{
+    const cuenta=$('cmCuenta').value;
+    const sale=(t==='reposicion');   // devolverle a un socio saca plata; un aporte la trae
+    filas=[{fecha:f,cuenta:cuenta,tipo:t,monto:sale?-m:m,socio:socio,
+            concepto:(sale?'Devolución a ':'Aporte de ')+(socio==='mati'?'Matías':'Iván'),nota:nota}];
+  }
+  const {error}=await DB().from('caja_movimientos').insert(filas);
+  if(error){ toast(error.message); return false; }
+  toast('Movimiento registrado'); await pintarCaja(); return true;
+}
+
+/* ---------- conciliar: contar la plata de verdad ---------- */
+function cajaConciliar(){
+  modalOpen('Conciliar',
+    '<p class="meta" style="margin:0 0 14px;line-height:1.6">Contá la caja y mirá el saldo del Galicia. '+
+      'Si no coincide con lo calculado, la diferencia se registra como un ajuste con fecha: '+
+      'así el número vuelve a ser exacto y queda constancia de cuánto se había desviado.</p>'+
+    '<div class="grid g2">'+
+      '<div class="field"><label for="ccEf">Efectivo contado</label><input id="ccEf" inputmode="decimal" placeholder="'+
+        Math.round(CAJA.efectivo)+'"><div class="meta" style="margin-top:4px">calculado: '+negARS(CAJA.efectivo)+'</div></div>'+
+      '<div class="field"><label for="ccBc">Saldo real del Galicia</label><input id="ccBc" inputmode="decimal" placeholder="'+
+        Math.round(CAJA.banco)+'"><div class="meta" style="margin-top:4px">calculado: '+negARS(CAJA.banco)+'</div></div>'+
+    '</div>'+
+    '<div class="field"><label for="ccNota">Nota</label><input id="ccNota" placeholder="Opcional"></div>',
+    'Conciliar', async()=>{
+      const n=v=>{ const x=parseFloat(String(v||'').replace(/\./g,'').replace(',','.')); return isFinite(x)?x:null; };
+      const hoy=ymd(new Date()), nota=$('ccNota').value.trim()||null;
+      const pares=[['efectivo',n($('ccEf').value),Number(CAJA.efectivo)],
+                   ['banco',   n($('ccBc').value),Number(CAJA.banco)]];
+      let ajustes=0;
+      for(const [cuenta,real,calc] of pares){
+        if(real===null) continue;
+        const dif=Math.round((real-calc)*100)/100;
+        let ajId=null;
+        if(Math.abs(dif)>=1){
+          const {data,error}=await DB().from('caja_movimientos').insert(
+            {fecha:hoy,cuenta:cuenta,tipo:'ajuste',monto:dif,
+             concepto:'Ajuste por conciliación',nota:nota}).select('id').single();
+          if(error){ toast(error.message); return false; }
+          ajId=data.id; ajustes++;
+        }
+        const {error:e2}=await DB().from('caja_conciliaciones').insert(
+          {fecha:hoy,cuenta:cuenta,saldo_real:real,saldo_calc:calc,diferencia:dif,ajuste_id:ajId,nota:nota});
+        if(e2){ toast(e2.message); return false; }
+      }
+      toast(ajustes? 'Conciliado · '+ajustes+' ajuste'+(ajustes===1?'':'s') : 'Conciliado, daba justo');
+      await pintarCaja(); return true;
+    });
+}
+
 function negBanda(destacada){
   const pv=porRenovar();
   if(!pv.length) return '';
@@ -2043,6 +2294,7 @@ async function renderNegocio(){
   if(curView!=='negocio') return;
   p.innerHTML=
    '<div class="phead-page"><div><h1>Resumen</h1><p class="sub" id="negSub"></p></div></div>'+
+   '<div id="cajaBanda"></div>'+
    negFiltroFechas('neg')+
    '<div id="negBanda"></div>'+
    '<div class="kpis" id="negKpis"></div>'+
@@ -2079,6 +2331,7 @@ function negPintarResumen(){
   const sub=$('negSub'); if(sub) sub.innerHTML='Del '+fmt(r.d1)+' al '+fmt(r.d2)+' · '+filas.length+' paciente'+(filas.length===1?'':'s')+' con actividad'+
     ' · <span class="tc-pill'+(tcViejo()?' old':'')+'" title="'+esc((SUP.tc_fuente||'cargado a mano')+' · '+tcCuando())+'">TC $ '+esES(Math.round(SUP.tc))+(tcViejo()?' ⚠':'')+'</span>';
   $('negBanda').innerHTML=negBanda(false);
+  pintarCaja();
   $('negKpis').innerHTML=
     negKpi('Pacientes con actividad',filas.length,altas+' alta'+(altas===1?'':'s')+' en el período')+
     negKpi('Sesiones de sueroterapia',tot.ses,Object.keys(dias).length+' día'+(Object.keys(dias).length===1?'':'s')+' de infusión')+
@@ -3683,6 +3936,7 @@ async function renderInicio(){
   p.innerHTML=
    '<div class="phead-page"><div><div class="eyebrow">Centro Revigen</div><h1>Hoy en Revigen</h1></div>'+
      '</div>'+
+   '<div id="inHoy"></div>'+
    cumpleHTML+
    '<div class="kpis">'+
      '<div><div class="label">Pacientes activos</div><div class="n">'+esES(CACHE.counts.pacientes)+'</div><div class="sub">'+CACHE.counts.altasMes+' alta'+(CACHE.counts.altasMes===1?'':'s')+' este mes</div></div>'+
@@ -3713,6 +3967,9 @@ async function renderInicio(){
      '</div>'+
    '</div>';
   uxNums(p); uxCardify(p);
+  /* Lo que hay que preparar hoy se trae aparte: es lo primero que mira
+     enfermería y no tiene por qué esperar al resto de la pantalla. */
+  renderHoy($('inHoy'));
 }
 
 
@@ -5833,10 +6090,387 @@ function openAttachLater(kind,id){
 /* ---------- Tratamientos: infusiones vigentes + infusiones registradas + enfermería + historial ---------- */
 async function renderTrat(){
   const host=$('paneHost');
-  host.innerHTML='<div id="trInd"></div><div id="trVitc" class="stack"><div class="loading">Cargando…</div></div><div id="trEnf" class="stack"></div><div id="trHist"></div>';
+  host.innerHTML='<div id="trInd"></div><div id="trPlan"></div><div id="trVitc" class="stack"><div class="loading">Cargando…</div></div><div id="trEnf" class="stack"></div><div id="trHist"></div>';
   renderIndCard($('trInd'));
-  await Promise.all([renderVitc($('trVitc')), renderEnf($('trEnf')), renderIndic($('trHist'))]);
+  await Promise.all([renderPlanBlock($('trPlan')), renderVitc($('trVitc')), renderEnf($('trEnf')), renderIndic($('trHist'))]);
 }
+
+/* ===================== PLAN MENSUAL DE INFUSIONES =====================
+   Entre la indicación del médico («megadosis semanal de 25 g») y el registro
+   de lo que se puso faltaba el medio: qué le toca a este paciente el jueves 11.
+
+   El plan es un MOLDE —la infusión, los días de la semana, el período y, si
+   hace falta, una escalera de dosis— del que salen las sesiones con fecha.
+   Repetir es el comportamiento por defecto; lo que se escribe a mano es la
+   excepción, y la excepción no se pisa nunca. Mover un turno es otra cosa
+   distinta de cambiarle la receta, y por eso se guardan por separado: la
+   sesión recuerda de qué casillero salió, así moverla al jueves no hace que
+   el molde crea que falta la del martes. */
+let PLAN=null, PLAN_SES=[], PLAN_MES=null;
+const DOWS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+
+/* La enfermera no carga gramos: saca mililitros de la solución de vitamina C.
+   La conversión sale de los supuestos (0,5 g/ml al 50 %), así que si algún día
+   cambia la presentación se cambia ahí y no acá. Siempre se muestran los dos
+   números: el gramaje es lo que indicó el médico y lo que queda registrado;
+   los ml son lo que ella efectivamente carga en la jeringa. */
+function vcMl(g){
+  const c=Number(SUP.vitc_conc_g_ml)||0.5, n=Number(g);
+  if(!isFinite(n)||n<=0||!(c>0)) return null;
+  const ml=n/c;
+  return Math.round(ml*10)/10;
+}
+function vcMlTxt(g){ const m=vcMl(g); return m==null?'' : esES(m)+' ml'; }
+let SUP_OK=false;
+async function cargarSupuestos(){
+  if(SUP_OK) return;
+  const {data}=await DB().from('business_settings').select('data')
+    .order('effective_from',{ascending:false}).limit(1);
+  if(data&&data[0]&&data[0].data) SUP=Object.assign({},SUP_DEF,data[0].data);
+  SUP_OK=true;
+}
+
+async function cargarPlan(){
+  PLAN=null; PLAN_SES=[];
+  const {data:P,error}=await DB().from('infusion_plans').select('*')
+    .eq('patient_id',CUR.id).is('deleted_at',null).eq('estado','activo')
+    .order('starts_on',{ascending:false}).limit(1);
+  if(error) return error.message;
+  PLAN=(P||[])[0]||null;
+  if(!PLAN) return null;
+  const {data:S}=await DB().from('plan_sessions').select('*').eq('plan_id',PLAN.id).order('fecha');
+  PLAN_SES=S||[];
+  return null;
+}
+function planResumen(){
+  if(!PLAN) return '';
+  const dias=(PLAN.weekdays||[]).slice().sort().map(d=>DOWS[d]).join(' y ')||'sin días';
+  const comp=(PLAN.components||[]).map(c=>c.name).join(' · ');
+  const esc=PLAN.escalera&&PLAN.escalera.dosis
+    ? '<span class="pl-pill esc">↗ escalera '+PLAN.escalera.dosis.join(' → ')+' g, cada '+(PLAN.escalera.cada||1)+'</span>' : '';
+  return '<div class="pl-molde">'+
+    '<b>'+esc2(PLAN.nombre||('Megadosis '+(PLAN.vitc_dose_g||'')+' g'))+'</b>'+
+    (vcMl(PLAN.vitc_dose_g)!=null?'<span class="pl-pill"><b>'+vcMlTxt(PLAN.vitc_dose_g)+'</b> de vit. C</span>':'')+
+    (PLAN.vehicle?'<span class="pl-pill">'+esc2(PLAN.vehicle)+(PLAN.volume_ml?' '+PLAN.volume_ml+' ml':'')+'</span>':'')+
+    (PLAN.rate_gtt_min?'<span class="pl-pill">'+PLAN.rate_gtt_min+' gtt/min</span>':'')+
+    (comp?'<span class="pl-pill">+ '+esc2(comp)+'</span>':'')+ esc+
+    '<span class="pl-pill">'+esc2(dias)+' · '+String(PLAN.hora_def||'').slice(0,5)+'</span>'+
+    '<span class="pl-pill">'+fmt(PLAN.starts_on)+' → '+fmt(PLAN.ends_on)+'</span>'+
+    (can.editPatient()?'<button class="linkbtn" onclick="moldeModal()">Cambiar el molde</button>':'')+
+    '</div>';
+}
+const esc2 = s => esc(s);
+function mesTitulo(ym){
+  const [a,m]=ym.split('-').map(Number);
+  return new Date(a,m-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+}
+function mesVecino(ym,n){
+  const [a,m]=ym.split('-').map(Number);
+  const d=new Date(a,m-1+n,1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+}
+function planIrMes(n){ PLAN_MES=mesVecino(PLAN_MES,n); pintarPlan(); }
+
+async function renderPlanBlock(host){
+  if(!host) return;
+  host.innerHTML='<section class="card"><div class="sec"><div class="loading">Cargando el plan…</div></div></section>';
+  await cargarSupuestos();
+  const err=await cargarPlan();
+  if(err){ host.innerHTML='<section class="card"><div class="sec"><div class="callout"><p>No pude leer el plan: '+esc(err)+'</p></div></div></section>'; return; }
+  if(!PLAN_MES){
+    /* Se abre en el mes de la próxima sesión; si no hay ninguna, en el mes actual. */
+    const prox=PLAN_SES.find(x=>x.estado==='planificada' && x.fecha>=ymd(new Date()));
+    PLAN_MES=(prox?prox.fecha:ymd(new Date())).slice(0,7);
+  }
+  pintarPlan(host);
+}
+function pintarPlan(host){
+  host=host||$('trPlan'); if(!host) return;
+  if(!PLAN){
+    host.innerHTML='<section class="card"><div class="sec">'+
+      '<div class="sec-h"><span class="sec-t">Plan de infusiones</span></div>'+
+      '<p class="meta" style="margin:2px 2px 14px;line-height:1.7">Este paciente no tiene un plan armado. '+
+      'Con un plan se definen de una vez los días, la infusión y, si hace falta, cómo escala la dosis: '+
+      'las sesiones del mes y sus turnos se generan solos, y después se puede mover o ajustar cualquiera.</p>'+
+      (can.editPatient()?'<button class="btn primary sm" onclick="moldeModal()">Armar el plan</button>':'')+
+      '</div></section>';
+    return;
+  }
+  const [anio,mes]=PLAN_MES.split('-').map(Number);
+  const primero=new Date(anio,mes-1,1), ultimo=new Date(anio,mes,0);
+  const hoy=ymd(new Date());
+  const porFecha={}; PLAN_SES.forEach(s=>{ if(String(s.fecha).slice(0,7)===PLAN_MES) porFecha[s.fecha]=s; });
+  let celdas='';
+  for(let i=0;i<primero.getDay();i++) celdas+='<div class="pl-dia off"></div>';
+  for(let d=1; d<=ultimo.getDate(); d++){
+    const f=PLAN_MES+'-'+String(d).padStart(2,'0'), s=porFecha[f];
+    let chip='', marca='';
+    if(s){
+      const cls = s.estado==='administrada' ? 'hecha' : s.estado==='cancelada' ? 'cancel' : s.modificada ? 'mod' : '';
+      const extra = (s.components||[]).filter(c=>!/^vitamina\s*c/i.test(c.name||'')).map(c=>c.name).join(', ');
+      const pie = s.estado==='administrada' ? 'dada' : s.estado==='cancelada' ? 'cancelada'
+                : (s.movida ? String(s.hora||'').slice(0,5)+' · movida' : (extra?'+ '+extra:String(s.hora||'').slice(0,5)));
+      const ml=vcMlTxt(s.vitc_dose_g);
+      chip='<button class="pl-ses '+cls+'" onclick="sesionModal(\''+s.id+'\')">'+
+           '<span class="d">'+(s.vitc_dose_g!=null?s.vitc_dose_g+' g':'—')+
+             (ml?' <em style="font-style:normal;font-weight:600;opacity:.8">· '+ml+'</em>':'')+'</span>'+
+           '<span class="x">'+esc(pie)+'</span></button>';
+      if(s.estado==='administrada') marca='<span class="pl-marca" style="color:var(--vital)">✓</span>';
+      else if(s.modificada) marca='<span class="pl-marca" style="color:#D97706">●</span>';
+      else if(s.movida) marca='<span class="pl-marca" style="color:var(--sage)">↷</span>';
+    }
+    celdas+='<div class="pl-dia'+(f===hoy?' hoy':'')+'"><span class="n">'+d+'</span>'+marca+chip+'</div>';
+  }
+  const delMes=Object.values(porFecha);
+  const n=delMes.filter(x=>x.estado!=='cancelada').length;
+  const hechas=delMes.filter(x=>x.estado==='administrada').length;
+  const tocadas=delMes.filter(x=>x.modificada||x.movida).length;
+  host.innerHTML='<section class="card"><div class="sec">'+
+    '<div class="sec-h"><span class="sec-t">Plan de infusiones</span>'+
+      '<span class="pl-nav"><button onclick="planIrMes(-1)" aria-label="Mes anterior">‹</button>'+
+      '<span class="meta" style="min-width:130px;text-align:center;text-transform:capitalize">'+esc(mesTitulo(PLAN_MES))+'</span>'+
+      '<button onclick="planIrMes(1)" aria-label="Mes siguiente">›</button></span></div>'+
+    planResumen()+
+    '<div class="meta" style="margin:-6px 2px 12px">'+n+' sesión'+(n===1?'':'es')+' este mes'+
+      (hechas?' · '+hechas+' ya dada'+(hechas===1?'':'s'):'')+
+      (tocadas?' · '+tocadas+' ajustada'+(tocadas===1?'':'s'):'')+'</div>'+
+    '<div class="pl-dows">'+DOWS.map(d=>'<span>'+d+'</span>').join('')+'</div>'+
+    '<div class="pl-mes">'+celdas+'</div>'+
+    '<div class="pl-leyenda">'+
+      '<span><i style="background:#CFE3CD"></i>Sale del molde</span>'+
+      '<span><i style="background:#EBD6B6"></i>Ajustada a mano · el molde no la pisa</span>'+
+      '<span><i style="background:#E2E7DD"></i>Ya administrada</span>'+
+      '<span>↷ movida de día u hora</span></div>'+
+    '</div></section>';
+}
+
+/* ---------- armar o cambiar el molde ---------- */
+let MOLDE={};
+async function moldeModal(){
+  await loadCatalog();
+  const p=PLAN||{};
+  MOLDE={ weekdays:(p.weekdays||[]).slice(), components:(p.components||[]).slice() };
+  const hoy=new Date(), fin=new Date(hoy.getFullYear(),hoy.getMonth()+1,0);
+  const opts=(TEMPLATES||[]).map(t=>'<option value="'+t.id+'">'+esc(t.name)+'</option>').join('');
+  modalOpen(PLAN?'Cambiar el molde':'Armar el plan',
+    '<p class="meta" style="margin:0 0 14px;line-height:1.6">De acá salen todas las sesiones. '+
+      'Lo que ajustes después en un día suelto no se pierde cuando cambies esto.</p>'+
+    '<div class="field"><label for="mdTpl">Partir de una infusión del catálogo</label>'+
+      '<select id="mdTpl" onchange="moldeDesdePlantilla(this.value)"><option value="">— elegir —</option>'+opts+'</select></div>'+
+    '<div class="grid g3">'+
+      '<div class="field"><label for="mdNom">Nombre del plan</label><input id="mdNom" value="'+esc(p.nombre||'')+'" placeholder="Megadosis 25 g"></div>'+
+      '<div class="field"><label for="mdDosis">Vitamina C (g)</label><input id="mdDosis" inputmode="decimal" value="'+(p.vitc_dose_g!=null?p.vitc_dose_g:'')+'"></div>'+
+      '<div class="field"><label for="mdHora">Hora habitual</label><input id="mdHora" type="time" value="'+String(p.hora_def||'10:00').slice(0,5)+'"></div>'+
+      '<div class="field"><label for="mdVeh">Vehículo</label><input id="mdVeh" value="'+esc(p.vehicle||'Solución fisiológica')+'"></div>'+
+      '<div class="field"><label for="mdVol">Volumen (ml)</label><input id="mdVol" inputmode="numeric" value="'+(p.volume_ml!=null?p.volume_ml:500)+'"></div>'+
+      '<div class="field"><label for="mdGtt">Goteo (gtt/min)</label><input id="mdGtt" inputmode="numeric" value="'+(p.rate_gtt_min!=null?p.rate_gtt_min:'')+'"></div>'+
+    '</div>'+
+    '<div class="field"><label>Días de la semana</label><div class="pl-dows-pick" id="mdDows">'+
+      DOWS.map((d,i)=>'<button type="button" class="'+((p.weekdays||[]).indexOf(i)>=0?'on':'')+'" onclick="moldeDow('+i+',this)">'+d+'</button>').join('')+
+      '</div></div>'+
+    '<div class="grid g2">'+
+      '<div class="field"><label for="mdD1">Desde</label><input id="mdD1" type="date" value="'+(p.starts_on||ymd(hoy))+'"></div>'+
+      '<div class="field"><label for="mdD2">Hasta</label><input id="mdD2" type="date" value="'+(p.ends_on||ymd(fin))+'"></div>'+
+    '</div>'+
+    '<details class="base" style="margin-top:6px"><summary><div><b>Escalera de dosis</b>'+
+      '<div class="sub">Para subir de a poco en vez de repetir siempre lo mismo</div></div></summary><div class="body">'+
+      '<div class="grid g2">'+
+        '<div class="field"><label for="mdEscD">Dosis, en orden (g)</label><input id="mdEscD" placeholder="15, 25, 50" value="'+
+          (p.escalera&&p.escalera.dosis?p.escalera.dosis.join(', '):'')+'"></div>'+
+        '<div class="field"><label for="mdEscN">Sesiones en cada escalón</label><input id="mdEscN" inputmode="numeric" value="'+
+          (p.escalera&&p.escalera.cada?p.escalera.cada:2)+'"></div>'+
+      '</div><p class="meta" style="margin:0;line-height:1.6">Dejalo vacío para que repita siempre la misma dosis. '+
+      'Al llegar al último escalón se queda ahí.</p></div></details>',
+    PLAN?'Guardar y regenerar':'Crear el plan', guardarMolde);
+}
+function moldeDow(i,btn){
+  const k=MOLDE.weekdays.indexOf(i);
+  if(k>=0) MOLDE.weekdays.splice(k,1); else MOLDE.weekdays.push(i);
+  btn.classList.toggle('on');
+}
+function moldeDesdePlantilla(id){
+  const t=(TEMPLATES||[]).find(x=>x.id===id); if(!t) return;
+  MOLDE.components=(t.components||[]).filter(c=>!/^vitamina\s*c/i.test(c.name||''));
+  const vc=(t.components||[]).find(c=>/^vitamina\s*c/i.test(c.name||''));
+  if($('mdNom')&&!$('mdNom').value) $('mdNom').value=t.name;
+  if(vc&&vc.dose!=null&&$('mdDosis')) $('mdDosis').value=vc.dose;
+  if(t.vehicle&&$('mdVeh')) $('mdVeh').value=t.vehicle;
+  if(t.volume_ml!=null&&$('mdVol')) $('mdVol').value=t.volume_ml;
+  if(t.rate_gtt_min!=null&&$('mdGtt')) $('mdGtt').value=t.rate_gtt_min;
+  toast('Tomé los datos de «'+t.name+'»');
+}
+async function guardarMolde(){
+  const num=v=>{ const n=parseFloat(String(v).replace(',','.')); return isFinite(n)?n:null; };
+  if(!MOLDE.weekdays.length){ toast('Elegí al menos un día de la semana'); return false; }
+  const d1=$('mdD1').value, d2=$('mdD2').value;
+  if(!d1||!d2||d2<d1){ toast('Revisá el período: «hasta» tiene que ser posterior a «desde»'); return false; }
+  const dosisEsc=String($('mdEscD').value||'').split(',').map(x=>num(x)).filter(x=>x!=null&&x>0);
+  const rec={
+    patient_id:CUR.id, nombre:$('mdNom').value.trim()||null,
+    vehicle:$('mdVeh').value.trim()||null, volume_ml:num($('mdVol').value),
+    rate_gtt_min:num($('mdGtt').value), vitc_dose_g:num($('mdDosis').value),
+    components:MOLDE.components||[], weekdays:MOLDE.weekdays.slice().sort(),
+    starts_on:d1, ends_on:d2, hora_def:$('mdHora').value||'10:00',
+    escalera: dosisEsc.length ? {cada:Math.max(1,parseInt($('mdEscN').value||'1',10)), dosis:dosisEsc} : null
+  };
+  let id=PLAN?PLAN.id:null, error;
+  if(id){ ({error}=await DB().from('infusion_plans').update(rec).eq('id',id)); }
+  else { const r=await DB().from('infusion_plans').insert(rec).select('id').single(); error=r.error; id=r.data&&r.data.id; }
+  if(error){ toast(error.message); return false; }
+  const {data:res,error:e2}=await DB().rpc('generar_sesiones',{p_plan:id});
+  if(e2){ toast(e2.message); return false; }
+  toast((res&&res.creadas?res.creadas+' sesiones nuevas · ':'')+'plan al día');
+  PLAN_MES=null; await renderPlanBlock($('trPlan'));
+  return true;
+}
+
+/* ---------- una sesión suelta: moverla o cambiarle la receta ---------- */
+let SES=null;
+async function sesionModal(id){
+  await loadCatalog();
+  SES=PLAN_SES.find(x=>x.id===id); if(!SES) return;
+  const dada=SES.estado==='administrada';
+  const opts=(CATALOG||[]).filter(c=>c.active&&!/^vitamina\s*c/i.test(normTxt(c.name)))
+    .map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+  modalOpen('Sesión del '+fmt(SES.fecha),
+    (dada?'<div class="callout"><p>Esta sesión ya se administró: queda como registro y no se puede cambiar.</p></div>':'')+
+    (SES.fecha!==SES.fecha_original?'<p class="meta" style="margin:0 0 12px">Movida: el molde la había puesto el '+fmt(SES.fecha_original)+'.</p>':'')+
+    '<div class="grid g2">'+
+      '<div class="field"><label for="sxFecha">Fecha</label><input id="sxFecha" type="date" value="'+SES.fecha+'"'+(dada?' disabled':'')+'></div>'+
+      '<div class="field"><label for="sxHora">Hora</label><input id="sxHora" type="time" value="'+String(SES.hora||'10:00').slice(0,5)+'"'+(dada?' disabled':'')+'></div>'+
+      '<div class="field"><label for="sxDosis">Vitamina C (g)</label><input id="sxDosis" inputmode="decimal" oninput="sxMl()" value="'+(SES.vitc_dose_g!=null?SES.vitc_dose_g:'')+'"'+(dada?' disabled':'')+'>'+
+        '<div class="meta" id="sxMlTxt" style="margin-top:5px">'+(vcMl(SES.vitc_dose_g)!=null?'= <b>'+vcMlTxt(SES.vitc_dose_g)+'</b> de la solución':'')+'</div></div>'+
+      '<div class="field"><label for="sxNota">Nota</label><input id="sxNota" value="'+esc(SES.nota||'')+'" placeholder="Por qué cambia"'+(dada?' disabled':'')+'></div>'+
+    '</div>'+
+    '<div class="field"><label>Lleva además</label><div id="sxComps"></div>'+
+      (dada?'':'<select id="sxAdd" onchange="sesAgregar(this.value)"><option value="">+ agregar del catálogo</option>'+opts+'</select>')+
+    '</div>'+
+    (dada?'':'<p class="meta" style="margin:10px 0 0;line-height:1.6">Si cambiás la receta, esta sesión queda marcada y el molde deja de pisarla. '+
+      'Moverla de día no la marca: la dosis se le sigue actualizando.</p>'+
+      (SES.modificada?'<button class="linkbtn" onclick="sesVolverAlMolde()">Volver a lo que dice el molde</button> · ':'')+
+      (SES.estado==='planificada'?'<button class="linkbtn" onclick="sesCancelar()">Cancelar esta sesión</button>':'')),
+    dada?'Cerrar':'Guardar', dada?(()=>true):guardarSesion);
+  pintarComps();
+}
+function pintarComps(){
+  const h=$('sxComps'); if(!h) return;
+  const cs=SES.components||[];
+  h.innerHTML=cs.length? cs.map((c,i)=>'<div class="pl-comp"><span class="nm">'+esc(c.name)+'</span>'+
+      '<span class="ds">'+(c.dose!=null?c.dose+' '+esc(c.unit||''):'')+'</span>'+
+      (SES.estado==='administrada'?'':'<button class="qt" onclick="sesQuitar('+i+')" aria-label="Quitar">×</button>')+'</div>').join('')
+    : '<p class="meta" style="margin:4px 0">Sólo vitamina C.</p>';
+}
+function sesAgregar(id){
+  const c=(CATALOG||[]).find(x=>x.id===id); if(!c) return;
+  SES.components=(SES.components||[]).concat([{name:c.name,unit:c.unit,dose:c.usual_dose!=null?c.usual_dose:null,component_id:c.id}]);
+  if($('sxAdd')) $('sxAdd').value='';
+  pintarComps();
+}
+function sesQuitar(i){ SES.components.splice(i,1); pintarComps(); }
+/* El equivalente en ml se recalcula mientras se escribe: es el número con el
+   que después trabaja la enfermera, así que conviene verlo antes de guardar. */
+function sxMl(){
+  const h=$('sxMlTxt'); if(!h) return;
+  const g=parseFloat(String($('sxDosis').value||'').replace(',','.'));
+  h.innerHTML = vcMl(g)!=null ? '= <b>'+vcMlTxt(g)+'</b> de la solución' : '';
+}
+async function guardarSesion(){
+  const num=v=>{ const n=parseFloat(String(v).replace(',','.')); return isFinite(n)?n:null; };
+  const f=$('sxFecha').value, h=$('sxHora').value||null;
+  if(!f){ toast('Falta la fecha'); return false; }
+  /* Mover va por su propia función porque arrastra el turno de la agenda. */
+  if(f!==SES.fecha || String(h)!==String(SES.hora||'').slice(0,5)){
+    const {error}=await DB().rpc('mover_sesion',{p_sesion:SES.id,p_fecha:f,p_hora:h});
+    if(error){ toast(error.message); return false; }
+  }
+  const dosis=num($('sxDosis').value), nota=$('sxNota').value.trim()||null;
+  const cambioReceta = dosis!==Number(SES.vitc_dose_g) ||
+    JSON.stringify(SES.components||[])!==JSON.stringify((PLAN_SES.find(x=>x.id===SES.id)||{}).components||[]);
+  const up={vitc_dose_g:dosis, components:SES.components||[], nota:nota};
+  if(cambioReceta) up.modificada=true;
+  const {error:e2}=await DB().from('plan_sessions').update(up).eq('id',SES.id);
+  if(e2){ toast(e2.message); return false; }
+  toast('Sesión actualizada');
+  await renderPlanBlock($('trPlan'));
+  return true;
+}
+async function sesVolverAlMolde(){
+  const {error}=await DB().from('plan_sessions').update({modificada:false}).eq('id',SES.id);
+  if(error){ toast(error.message); return; }
+  await DB().rpc('generar_sesiones',{p_plan:PLAN.id});
+  modalClose(); toast('Vuelve a seguir el molde');
+  await renderPlanBlock($('trPlan'));
+}
+/* ---------- lo que hay que preparar hoy ----------
+   Es la pantalla de la enfermera. Dos cosas mandan acá: que la dosis esté en
+   MILILITROS de la solución, que es la unidad con la que ella trabaja, y que
+   las alertas estén arriba de todo y no escondidas en la ficha. El gramaje se
+   muestra igual porque es lo que indicó el médico y lo que se registra. */
+async function renderHoy(host){
+  host=host||$('inHoy'); if(!host) return;
+  await cargarSupuestos();
+  const hoy=ymd(new Date());
+  const {data:ses,error}=await DB().from('plan_sessions').select('*')
+    .eq('fecha',hoy).eq('estado','planificada').order('hora');
+  if(error||!ses||!ses.length){ host.innerHTML=''; return; }
+  const ids=ses.map(s=>s.patient_id);
+  const [{data:pacs},{data:cal}]=await Promise.all([
+    DB().from('patients').select('id,full_name,hc_number,g6pd_status,allergies').in('id',ids),
+    DB().from('v_calidad_estado').select('patient_id,debe,dias_desde').in('patient_id',ids)
+  ]);
+  const pm={}; (pacs||[]).forEach(x=>pm[x.id]=x);
+  const cm={}; (cal||[]).forEach(x=>cm[x.patient_id]=x);
+
+  host.innerHTML='<section class="card"><div class="sec">'+
+    '<div class="sec-h"><span class="sec-t">Para preparar hoy</span>'+
+      '<span class="meta">'+ses.length+' infusi'+(ses.length===1?'ón':'ones')+'</span></div>'+
+    '<div class="stack">'+ses.map(function(s){
+      const p=pm[s.patient_id]||{}, c=cm[s.patient_id]||{};
+      const ml=vcMlTxt(s.vitc_dose_g);
+      const g6=String(p.g6pd_status||'');
+      /* Las alertas van arriba y con color: si hay que frenar antes de pinchar,
+         tiene que verse sin leer. El déficit de G6PD es lo más grave, porque
+         contraindica la megadosis; «no evaluado» es una advertencia, no un
+         impedimento, y por eso van en rojo y en ámbar respectivamente. */
+      const avisos=
+        (g6==='deficiente'
+          ? '<div class="hoy-av crit"><span>⚠</span><div><b>G6PD deficiente.</b> No infundir sin autorización del médico.</div></div>'
+          : (g6&&g6!=='normal'
+            ? '<div class="hoy-av warn"><span>⚠</span><div><b>'+esc(G6PD_LABEL[g6]||g6)+'.</b> Confirmar con el médico antes de infundir.</div></div>':''))+
+        (p.allergies
+          ? '<div class="hoy-av crit"><span>⚠</span><div><b>Alergias:</b> '+esc(p.allergies)+'</div></div>':'')+
+        (c.debe
+          ? '<div class="hoy-av warn"><span>📋</span><div><b>Toca el cuestionario de calidad de vida.</b> '+
+            (c.dias_desde!=null?'Hace '+c.dias_desde+' días del último.':'Todavía no hizo ninguno.')+'</div></div>':'');
+      const comps=(s.components||[]).map(x=>'<div class="pl-comp"><span class="nm">'+esc(x.name)+'</span>'+
+        '<span class="ds">'+(x.dose!=null?esES(x.dose)+' '+esc(x.unit||''):'')+'</span></div>').join('');
+      return '<div class="base" style="padding:16px">'+
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px">'+
+          '<b style="font-size:17px">'+esc(p.full_name||'Paciente')+'</b>'+
+          '<span class="meta">'+String(s.hora||'').slice(0,5)+(p.hc_number!=null?' · HC '+p.hc_number:'')+'</span></div>'+
+        avisos+
+        '<div style="text-align:center;padding:10px 0 14px;border-bottom:1px solid var(--div);margin-bottom:10px">'+
+          '<div style="font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1">'+
+            (ml||'—')+'</div>'+
+          '<div class="meta" style="margin-top:5px">de la solución de vitamina C'+
+            (s.vitc_dose_g!=null?' · equivale a <b>'+esES(s.vitc_dose_g)+' g</b>':'')+'</div>'+
+          '<div class="meta" style="margin-top:3px">'+esc(s.vehicle||'')+
+            (s.volume_ml?' '+esES(s.volume_ml)+' ml':'')+
+            (s.rate_gtt_min?' · '+esES(s.rate_gtt_min)+' gtt/min':'')+'</div>'+
+        '</div>'+ comps +
+        '<div class="savebar" style="margin-top:14px"><button class="btn primary sm" onclick="openPatient(\''+s.patient_id+'\',\'trat\')">Abrir la ficha para registrar</button></div>'+
+      '</div>';
+    }).join('')+'</div></div></section>';
+}
+
+async function sesCancelar(){
+  const {error}=await DB().from('plan_sessions').update({estado:'cancelada',modificada:true}).eq('id',SES.id);
+  if(error){ toast(error.message); return; }
+  if(SES.appointment_id) await DB().from('appointments').update({status:'cancelado'}).eq('id',SES.appointment_id);
+  modalClose(); toast('Sesión cancelada');
+  await renderPlanBlock($('trPlan'));
+}
+
 
 /* ---------- Infusiones con varios componentes ----------
    Una indicación de infusión (kind 'infusion') = un protocolo: componentes del catálogo (indication_components),
