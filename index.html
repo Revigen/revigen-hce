@@ -329,6 +329,27 @@ svg{stroke-linecap:round;stroke-linejoin:round}
 .callout{display:flex;gap:14px;align-items:flex-start;padding:18px 20px;border-radius:var(--r);
   border:1px solid var(--line);background:var(--panel-2)}
 .callout p{margin:0;font-family:var(--f-ui);font-size:13px;color:var(--muted);line-height:1.65;max-width:78ch}
+.callout.warn{background:#FBF1E1;border-color:#EBD6B6}
+/* Infusiones del día: la tanda completa a la vista, en columnas si la pantalla
+   da, y una sola columna en el celular, que es donde se usa de verdad. */
+.inf-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.inf-bar input[type=date]{padding:8px 10px;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);color:var(--ink);font:inherit;font-size:14px}
+.inf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;align-items:start}
+.inf-card.dada{opacity:.62}
+.inf-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.inf-h b{font-size:17px}
+.inf-dosis{text-align:center;padding:10px 0 14px;border-bottom:1px solid var(--div);margin-bottom:10px}
+.inf-dosis .n{font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.inf-dosis .meta{margin-top:5px}
+.inf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.inf-chip{background:var(--panel-2);border:1px solid var(--line);border-radius:999px;
+  padding:6px 12px;font:inherit;font-size:13px;color:var(--ink-2);cursor:pointer}
+.inf-chip:hover{border-color:var(--sage)}
+.inf-chip b{font-variant-numeric:tabular-nums}
+@media (max-width:560px){.inf-grid{grid-template-columns:1fr}}
+
+.callout.warn p{color:#7A4A10}
 
 /* ---------- acceso ---------- */
 .login{min-height:100vh;display:grid;grid-template-columns:1.1fr .9fr}
@@ -674,6 +695,7 @@ textarea.gff{min-height:66px;resize:vertical;line-height:1.5;padding-right:46px;
 .modal .inf-row .inf-sel{flex:1 1 180px;min-width:0;width:auto}
 .modal .inf-dose{width:90px;flex:none;text-align:right}
 .inf-unit{width:62px;font-family:var(--f-ui);font-size:13px;color:var(--muted)}
+.inf-ml{font-family:var(--f-ui);font-size:12.5px;color:var(--sage);font-weight:600;white-space:nowrap}
 .inf-legacy{flex:1 1 180px;font-weight:600}
 .inf-warn{flex-basis:100%;font-family:var(--f-ui);font-size:12.5px;color:#8A5212}
 .inf-note{flex-basis:100%;font-family:var(--f-ui);font-size:12px;color:var(--faint)}
@@ -1420,10 +1442,11 @@ document.getElementById('bootLogo').src = LOGO;
 .pl-dows-pick button{border:1px solid var(--line);background:var(--panel);border-radius:9px;
   padding:7px 11px;cursor:pointer;font:inherit;font-size:13px;color:var(--ink-2)}
 .pl-dows-pick button.on{background:var(--vital);border-color:var(--vital);color:#fff}
-.pl-comp{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--div);font-size:14px}
+.pl-comp{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--div);font-size:14px}
+.pl-comp .sb{display:block;font-size:12px;color:var(--muted);margin-top:1px;line-height:1.35}
 .pl-comp:last-child{border-bottom:0}
 .pl-comp .nm{flex:1;min-width:0}
-.pl-comp .ds{font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.pl-comp .ds{font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
 .pl-comp .qt{background:none;border:0;color:var(--crit);cursor:pointer;font:inherit;padding:0 2px}
 @media(max-width:640px){
   .pl-dia{min-height:62px;padding:5px}
@@ -1664,11 +1687,22 @@ function uxFichaScroll(){
     const lim=pc? pc.offsetTop+pc.offsetHeight-70 : 180;
     mini.classList.toggle('on', y>lim);
   }
-  if(fab) fab.classList.toggle('ux-off', y>UX_LASTY+8 && y>160);
+  if(fab){
+    /* Se esconde mientras bajás, para no tapar el contenido, y vuelve apenas
+       parás. Antes sólo tenía la mitad: se escondía al bajar y no volvía hasta
+       que subieras, así que en el celular te quedabas con la ficha entera sin
+       el botón de cargar la nota. También vuelve al llegar al fondo, que es
+       justo donde uno termina de leer y quiere escribir. */
+    const h=document.documentElement;
+    const fondo=(window.innerHeight+y) >= (h.scrollHeight-40);
+    fab.classList.toggle('ux-off', y>UX_LASTY+8 && y>160 && !fondo);
+    clearTimeout(UX_FABT);
+    UX_FABT=setTimeout(()=>fab.classList.remove('ux-off'), 420);
+  }
   if(Math.abs(y-UX_LASTY)>8) UX_LASTY=y;
 }
 addEventListener('scroll',()=>{ if(!UX_TICK){ UX_TICK=1; requestAnimationFrame(()=>{ UX_TICK=0; try{uxFichaScroll()}catch(e){} }); } },{passive:true});
-let UX_TICK=0;
+let UX_TICK=0, UX_FABT=0;
 
 
 /* ---------- permisos: iguales a las políticas RLS de la base (si cambia una política, cambiar acá) ---------- */
@@ -1697,7 +1731,8 @@ const IC={
   ingresos:'<svg viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>',
   gastos:'<svg viewBox="0 0 24 24"><path d="M3 6h18l-2 13H5L3 6zM8 6V4h8v2"/></svg>',
   pl:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 15l3-4 2.5 2.5L17 9"/></svg>',
-  calidad:'<svg viewBox="0 0 24 24"><path d="M3 13h4l2.5-7 4 14L16 13h5"/></svg>'
+  calidad:'<svg viewBox="0 0 24 24"><path d="M3 13h4l2.5-7 4 14L16 13h5"/></svg>',
+  infusiones:'<svg viewBox="0 0 24 24"><path d="M9 2h6M12 2v5"/><path d="M8.5 7h7l-1 6.5a3.5 3.5 0 0 1-2.5 2.8V22"/><path d="M10 19h4"/></svg>'
 };
 const IC_PEN='<svg viewBox="0 0 24 24" style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;opacity:.55;margin-left:5px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const PLUS='<svg viewBox="0 0 24 24" stroke-width="1.9"><path d="M12 5v14M5 12h14"/></svg>';
@@ -2122,9 +2157,8 @@ async function pintarCaja(){
   if(err||!CAJA){ h.innerHTML=''; return; }
   const c=CAJA, firme=c.tiene_apertura;
   const dias=c.dias_sin_conciliar;
-  const viejo = firme && (dias===null || dias>=7);
+  const viejo = firme && dias!==null && dias>=7;
   const rot = firme ? 'Saldo' : 'Movido';
-  const deuda=(Number(c.deuda_mati)||0)+(Number(c.deuda_ivan)||0);
   h.innerHTML='<div class="caja'+((!firme||viejo)?' dudosa':'')+'">'+
     '<div class="c"><div class="k">'+rot+' en efectivo</div><div class="v">'+negARS(c.efectivo)+'</div>'+
       '<div class="s">caja del centro</div></div>'+
@@ -2134,18 +2168,16 @@ async function pintarCaja(){
       '<div class="s">'+(!firme ? 'desde el '+fmt(c.desde)
                         : c.ultima_conciliacion ? 'desde la última conciliación'
                         : 'desde el saldo inicial')+'</div></div>'+
-    (deuda>0?'<div class="c"><div class="k">Se les debe a los socios</div><div class="v">'+negARS(deuda)+'</div>'+
-      '<div class="s">'+(Number(c.deuda_mati)>0?'Mati '+negARS(c.deuda_mati):'')+
-      (Number(c.deuda_mati)>0&&Number(c.deuda_ivan)>0?' · ':'')+
-      (Number(c.deuda_ivan)>0?'Iván '+negARS(c.deuda_ivan):'')+'</div></div>':'')+
     '<div class="caja-pie" style="flex-basis:100%">'+
       '<span>'+
         (!firme
           ? '<span class="ad">Esto es lo que se movió, no el saldo.</span> Falta cuánto había en la caja y en el Galicia el '+fmt(c.desde)+'.'
           : (c.ultima_conciliacion
               ? 'Verificado contra la realidad el '+fmt(c.ultima_conciliacion)+
-                (dias>=7?' · <span class="ad">hace '+dias+' días</span>':' · hace '+dias+' día'+(dias===1?'':'s'))
-              : '<span class="ad">Nunca se verificó contra la realidad.</span>'))+
+                (dias>=7 ? ' · <span class="ad">hace '+dias+' días</span>'
+                 : dias===0 ? ' · hoy'
+                 : ' · hace '+dias+' día'+(dias===1?'':'s'))
+              : ''))+
       '</span>'+
       '<span style="display:flex;gap:12px;flex-wrap:wrap">'+
         (firme?'':'<button class="linkbtn" onclick="cajaApertura()">Cargar el saldo inicial</button>')+
@@ -3344,7 +3376,7 @@ function buildRail(){
   }
   $('rail').innerHTML=
     '<img class="lockup" src="'+LOGO+'" alt="Revigen · Oncología Integrativa">'+ swi +
-    '<div class="grp">Centro</div><nav>'+railBtn('inicio','Inicio')+railBtn('pacientes','Pacientes')+railBtn('agenda','Agenda')+railBtn('calidad','Calidad de vida')+'</nav>'+
+    '<div class="grp">Centro</div><nav>'+railBtn('inicio','Inicio')+railBtn('infusiones','Infusiones')+railBtn('pacientes','Pacientes')+railBtn('agenda','Agenda')+railBtn('calidad','Calidad de vida')+'</nav>'+
     openRow+ gest+
     '<div class="me"><span class="av">'+esc(initials(ME.full_name))+'</span>'+
       '<div class="minfo"><div class="mn">'+esc(ME.full_name||ME.email||'')+'</div>'+
@@ -3368,7 +3400,7 @@ function buildBottomNav(){
     items=bnavBtn('negocio','Resumen')+bnavBtn('ingresos','Ingresos')+bnavBtn('gastos','Gastos')+
           bnavBtn('pl','P&L')+bnavBtn('inicio','Clínica');
   }else{
-    items=bnavBtn('inicio','Inicio')+bnavBtn('pacientes','Pacientes')+bnavBtn('agenda','Agenda');
+    items=bnavBtn('inicio','Inicio')+bnavBtn('infusiones','Infusiones')+bnavBtn('pacientes','Pacientes')+bnavBtn('agenda','Agenda');
     if(CUR) items+='<button class="'+(curView==='ficha'?'on':'')+'" onclick="navigate(\'ficha\')">'+IC.ficha+'<span>Ficha</span></button>';
     if(can.manageUsers()) items+=bnavBtn('equipo','Equipo');
     else if(can.director()) items+=bnavBtn('archivados','Archivados');
@@ -3400,14 +3432,14 @@ function updateTop(){
    navegador no deja tocar la dirección, así que ahí el ruteo se apaga solo y
    la app sigue andando igual. */
 const RUTEO = location.protocol==='http:'||location.protocol==='https:';
-const RUTAS={inicio:'',pacientes:'pacientes',agenda:'agenda',calidad:'calidad',
+const RUTAS={inicio:'',pacientes:'pacientes',agenda:'agenda',calidad:'calidad',infusiones:'infusiones',
   equipo:'equipo',archivados:'archivados',catalogo:'catalogo',
   negocio:'negocio',ingresos:'ingresos',gastos:'gastos',pl:'pl'};
 const VISTA_DE={}; Object.keys(RUTAS).forEach(k=>VISTA_DE[RUTAS[k]]=k);
-const TIT={inicio:'Inicio',pacientes:'Pacientes',agenda:'Agenda',calidad:'Calidad de vida',
+const TIT={inicio:'Inicio',pacientes:'Pacientes',agenda:'Agenda',calidad:'Calidad de vida',infusiones:'Infusiones',
   equipo:'Equipo',archivados:'Archivados',catalogo:'Catálogo',
   negocio:'Negocio',ingresos:'Ingresos',gastos:'Gastos',pl:'P&L',ficha:'Ficha'};
-const PADRE={pacientes:'inicio',agenda:'inicio',calidad:'inicio',equipo:'inicio',
+const PADRE={pacientes:'inicio',agenda:'inicio',calidad:'inicio',equipo:'inicio',infusiones:'inicio',
   archivados:'inicio',catalogo:'inicio',ficha:'pacientes',
   ingresos:'negocio',gastos:'negocio',pl:'negocio'};
 const TABS_FICHA=['resumen','hc','trat','docs','audit'];
@@ -3494,6 +3526,7 @@ function navigate(view){
   if(view==='inicio') renderInicio();
   else if(view==='pacientes'){ CUR=null; buildRail(); renderPacientes(); }
   else if(view==='ficha'){ if(CUR) renderFicha(); else renderPacientes(); }
+  else if(view==='infusiones') renderInfusiones();
   else if(view==='agenda') renderAgenda();
   else if(view==='calidad') renderCalidad();
   else if(view==='equipo'){ if(can.manageUsers()) renderEquipo(); else navigate('inicio'); }
@@ -5737,7 +5770,8 @@ function renderViForm(){
     : '<p class="meta" style="margin:0">'+esc(indTitle(ind))+' · precargado de la indicación vigente. Si hoy cambió algo, corregilo acá.</p>';
   const g6=(indG6pd(ind)&&g!=='normal')?'<div class="gate"><span class="ic"></span><p><b style="color:var(--ink)">'+esc(G6PD_LABEL[g])+'.</b> El protocolo tiene un componente con aviso de G6PD (riesgo de hemólisis). Verificá antes de administrar.</p></div>':'';
   const comps=indComps(ind).map((c,k)=>'<div class="vi-row"><label class="vi-chk"><input type="checkbox" id="viG'+k+'" checked onchange="viToggle('+k+',this.checked)"><span id="viN'+k+'">'+esc(c.name)+'</span></label>'+
-    '<input id="viD'+k+'" class="inf-dose" inputmode="decimal" aria-label="Dosis administrada de '+esc(c.name)+'" value="'+esc(c.dose??'')+'"><span class="inf-unit">'+esc(c.unit)+'</span>'+
+    '<input id="viD'+k+'" class="inf-dose" inputmode="decimal" oninput="viMl('+k+')" aria-label="Dosis administrada de '+esc(c.name)+'" value="'+esc(c.dose??'')+'"><span class="inf-unit">'+esc(c.unit)+'</span>'+
+    '<span class="inf-ml" id="viM'+k+'"></span>'+
     '<input id="viR'+k+'" class="vi-reason hidden" placeholder="Motivo por el que no se dio"></div>').join('');
   el.innerHTML=head+dupInfusionHTML(adminsOf(ind))+g6+
     '<div class="field"><label>Fecha y hora</label><input id="vWhen" type="datetime-local" value="'+nowLocalInput()+'"></div>'+
@@ -5745,6 +5779,29 @@ function renderViForm(){
     '<div class="grid g2"><div class="field"><label>Volumen (ml)'+(ind.vehicle?' · '+esc(ind.vehicle):'')+'</label><input id="vDil" type="number" inputmode="numeric" value="'+esc(ind.vitc_dilution_ml??'')+'"></div>'+
       '<div class="field"><label>Goteo (gtt/min)</label><input id="vRate" type="number" inputmode="numeric" value="'+esc(ind.vitc_rate_gtt_min??'')+'"></div></div>'+
     signosHTML();
+  indComps(ind).forEach((c,k)=>viMl(k));
+}
+/* Lo que queda registrado es la dosis indicada, que es lo clínico. El ml al
+   lado es para que ella confirme contra lo que cargó en la jeringa. */
+function viMl(k){
+  const ind=(FCAL().inds||[]).find(i=>i.id===(VI&&VI.indId)); if(!ind) return;
+  const c=indComps(ind)[k], el=$('viM'+k), inp=$('viD'+k);
+  if(!c||!el||!inp) return;
+  const ml=normTxt(c.unit)==='ml' ? null
+         : mlDe(num(String(inp.value||'').replace(',','.')), c.unit, pctDe(c.name,c.component_id));
+  el.textContent = ml!=null ? '= '+esES(ml)+' ml' : '';
+}
+/* Cuando se registra la infusión, la sesión planificada de ese día queda
+   cerrada. Antes nada la cerraba: el plan mostraba «planificada» para
+   siempre y la preparación del día seguía pidiendo a alguien ya infundido.
+   No falla la carga de la infusión si esto no sale: lo que importa es que
+   quede el registro clínico. */
+async function cerrarSesionDelDia(pid, cuando){
+  try{
+    const f=String(cuando||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
+    /* Por función, no por update directo: enfermería no escribe el plan. */
+    await DB().rpc('cerrar_sesion',{p_patient:pid, p_fecha:f});
+  }catch(e){ /* el registro clínico ya quedó: esto es solo el plan */ }
 }
 async function addVitcProto(){
   const ind=(FCAL().inds||[]).find(i=>i.id===(VI&&VI.indId)); if(!ind) return false;
@@ -5763,6 +5820,7 @@ async function addVitcProto(){
   if(error){ toast(error.message); return false; }
   const {error:e2}=await DB().from('infusion_components_given').insert(comps.map(c=>Object.assign({administration_id:data.id, patient_id:CUR.id}, c)));
   toast(e2?'La infusión se registró, pero no el detalle de componentes: '+e2.message:'Infusión registrada');
+  await cerrarSesionDelDia(CUR.id, rec.administered_at);
   VI=null; afterChange(); return true;
 }
 /* sin protocolo vigente: megadosis simple, como antes */
@@ -5784,6 +5842,7 @@ async function addVitc(){
     administered_by:ME.user_id, created_by:ME.user_id}, signosRec());
   const {error}=await DB().from('vitc_administrations').insert(rec);
   if(error){toast(error.message);return false;}
+  await cerrarSesionDelDia(CUR.id, rec.administered_at);
   toast('Infusión registrada'); afterChange(); return true;
 }
 /* completar los signos de después de una infusión ya registrada (en lugar de cargarlos como un control aparte) */
@@ -6111,18 +6170,79 @@ async function renderTrat(){
 let PLAN=null, PLAN_SES=[], PLAN_MES=null;
 const DOWS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 
-/* La enfermera no carga gramos: saca mililitros de la solución de vitamina C.
-   La conversión sale de los supuestos (0,5 g/ml al 50 %), así que si algún día
-   cambia la presentación se cambia ahí y no acá. Siempre se muestran los dos
-   números: el gramaje es lo que indicó el médico y lo que queda registrado;
+/* ---------- De la dosis indicada a los ml que se cargan ----------
+   La enfermera no mide gramos: mide mililitros de un frasco que viene a cierta
+   concentración, y esa concentración cambia según el proveedor. Lo que indica
+   el médico son los gramos, que no cambian por eso, así que la conversión sale
+   del catálogo —ahí se carga el «al 50 %»— y no de un número escrito acá.
+   Siempre se ven los dos: el gramaje es lo que queda registrado en la historia,
    los ml son lo que ella efectivamente carga en la jeringa. */
+function pctDe(nombre, compId){
+  const c=(compId&&catOf(compId)) ||
+          (CATALOG||[]).find(x=>normTxt(x.name)===normTxt(nombre||''));
+  const p=c&&Number(c.conc_pct);
+  return (p>0)?p:null;
+}
+const EN_G={g:1, gr:1, mg:1e-3, mcg:1e-6, 'µg':1e-6};
+/* Un 50 % quiere decir 50 g por cada 100 ml: 25 g salen en 50 ml. */
+function mlDe(dose, unit, pct){
+  const d=Number(dose); if(!isFinite(d)||d<=0) return null;
+  const u=normTxt(unit);
+  if(u==='ml') return Math.round(d*10)/10;
+  const f=EN_G[u];
+  if(f==null||!(pct>0)) return null;
+  return Math.round((d*f*100/pct)*10)/10;
+}
 function vcMl(g){
+  /* El catálogo manda. El supuesto global queda de respaldo, para que las
+     fichas cargadas antes de que la concentración viviera en el catálogo
+     sigan mostrando lo mismo que mostraban. */
+  const pct=pctDe('Vitamina C');
+  if(pct!=null) return mlDe(g,'g',pct);
   const c=Number(SUP.vitc_conc_g_ml)||0.5, n=Number(g);
   if(!isFinite(n)||n<=0||!(c>0)) return null;
-  const ml=n/c;
-  return Math.round(ml*10)/10;
+  return Math.round((n/c)*10)/10;
 }
 function vcMlTxt(g){ const m=vcMl(g); return m==null?'' : esES(m)+' ml'; }
+function vcPct(){
+  const p=pctDe('Vitamina C');
+  return p!=null?p:Math.round((Number(SUP.vitc_conc_g_ml)||0.5)*100);
+}
+function catDe(x){
+  return (x.component_id&&catOf(x.component_id)) ||
+         (CATALOG||[]).find(y=>normTxt(y.name)===normTxt(x.name||''))||null;
+}
+/* «50 g al 50 %»: la dosis indicada y la concentración del frasco. Es lo que
+   le permite verificar que el envase que tiene en la mano es el que va. */
+function compSub(x){
+  const pct=pctDe(x.name,x.component_id);
+  const al=pct!=null?'al '+esES(pct)+'%':'';
+  if(normTxt(x.unit)==='ml') return al;            // los ml ya van a la derecha
+  const d=(x.dose!=null&&x.dose!=='')?esES(x.dose)+' '+(x.unit||''):'';
+  return [d,al].filter(Boolean).join(' ');
+}
+function compDosisTxt(x){
+  const d=(x.dose!=null&&x.dose!=='')?esES(x.dose)+' '+(x.unit||''):'';
+  const pct=pctDe(x.name,x.component_id);
+  return [d, pct!=null?'al '+esES(pct)+'%':''].filter(Boolean).join(' ');
+}
+/* Cuántos envases hay que abrir. Sirve para darse cuenta de un error de
+   tipeo: si para una dosis salen once frascos, algo se cargó mal. */
+function compEnvases(ml,x){
+  const c=catDe(x), v=c&&Number(c.pres_ml);
+  if(!(v>0)||!(ml>0)) return (c&&c.pres_txt)||'';
+  const n=Math.ceil(ml/v-0.001);
+  return n+(n===1?' frasco':' frascos')+' de '+esES(v)+' ml';
+}
+function compLinea(x,extra){
+  const ml=mlDe(x.dose,x.unit,pctDe(x.name,x.component_id));
+  if(ml==null) return '<div class="pl-comp"><span class="nm">'+esc(x.name)+'</span>'+
+    '<span class="ds">'+esc(compDosisTxt(x)||'—')+'</span>'+(extra||'')+'</div>';
+  const sub=[compSub(x),compEnvases(ml,x)].filter(Boolean).join(' · ');
+  return '<div class="pl-comp"><span class="nm">'+esc(x.name)+
+      (sub?'<span class="sb">'+esc(sub)+'</span>':'')+'</span>'+
+    '<span class="ds"><b>'+esES(ml)+' ml</b></span>'+(extra||'')+'</div>';
+}
 let SUP_OK=false;
 async function cargarSupuestos(){
   if(SUP_OK) return;
@@ -6357,9 +6477,8 @@ async function sesionModal(id){
 function pintarComps(){
   const h=$('sxComps'); if(!h) return;
   const cs=SES.components||[];
-  h.innerHTML=cs.length? cs.map((c,i)=>'<div class="pl-comp"><span class="nm">'+esc(c.name)+'</span>'+
-      '<span class="ds">'+(c.dose!=null?c.dose+' '+esc(c.unit||''):'')+'</span>'+
-      (SES.estado==='administrada'?'':'<button class="qt" onclick="sesQuitar('+i+')" aria-label="Quitar">×</button>')+'</div>').join('')
+  h.innerHTML=cs.length? cs.map((c,i)=>compLinea(c,
+      SES.estado==='administrada'?'':'<button class="qt" onclick="sesQuitar('+i+')" aria-label="Quitar">×</button>')).join('')
     : '<p class="meta" style="margin:4px 0">Sólo vitamina C.</p>';
 }
 function sesAgregar(id){
@@ -6408,61 +6527,131 @@ async function sesVolverAlMolde(){
    MILILITROS de la solución, que es la unidad con la que ella trabaja, y que
    las alertas estén arriba de todo y no escondidas en la ficha. El gramaje se
    muestra igual porque es lo que indicó el médico y lo que se registra. */
-async function renderHoy(host){
-  host=host||$('inHoy'); if(!host) return;
-  await cargarSupuestos();
-  const hoy=ymd(new Date());
-  const {data:ses,error}=await DB().from('plan_sessions').select('*')
-    .eq('fecha',hoy).eq('estado','planificada').order('hora');
-  if(error||!ses||!ses.length){ host.innerHTML=''; return; }
-  const ids=ses.map(s=>s.patient_id);
+/* ===================== INFUSIONES DEL DÍA =====================
+   La enfermera prepara todas las infusiones de un tirón, así que necesita
+   verlas juntas y no entrar a una ficha por paciente. Esto vive en un solo
+   lugar: la pantalla «Infusiones» arma la tanda completa, y el bloque de
+   Inicio es nada más un aviso de cuántas hay y a qué hora, para no mostrar
+   dos veces lo mismo. El registro de la infusión sigue siendo de la ficha,
+   que es donde está la historia clínica: desde acá se llega en un toque. */
+let INF_FECHA=null;
+
+function infFecha(){ return INF_FECHA||ymd(new Date()); }
+function infCorrer(n){
+  const [a,m,d]=infFecha().split('-').map(Number);
+  const t=new Date(a,m-1,d); t.setDate(t.getDate()+n);
+  INF_FECHA=ymd(t); renderInfusiones();
+}
+function infIr(v){ if(v){ INF_FECHA=v; renderInfusiones(); } }
+function infTitulo(f){
+  const [a,m,d]=f.split('-').map(Number);
+  /* «viernes, 4 de diciembre» → «Viernes 4 de diciembre». La coma del locale
+     sobra, y capitalizar por CSS dejaría «4 De Diciembre». */
+  let t=new Date(a,m-1,d).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})
+         .replace(',','');
+  if(f===ymd(new Date())) return 'Hoy · '+t;
+  return t.charAt(0).toUpperCase()+t.slice(1);
+}
+
+async function infDia(fecha, soloPendientes){
+  await Promise.all([cargarSupuestos(), loadCatalog()]);
+  let q=DB().from('plan_sessions').select('*').eq('fecha',fecha);
+  q = soloPendientes ? q.eq('estado','planificada') : q.neq('estado','cancelada');
+  const {data:ses,error}=await q.order('hora');
+  if(error||!ses||!ses.length) return {ses:[],pm:{},cm:{}};
+  const ids=[...new Set(ses.map(s=>s.patient_id))];
   const [{data:pacs},{data:cal}]=await Promise.all([
     DB().from('patients').select('id,full_name,hc_number,g6pd_status,allergies').in('id',ids),
     DB().from('v_calidad_estado').select('patient_id,debe,dias_desde').in('patient_id',ids)
   ]);
   const pm={}; (pacs||[]).forEach(x=>pm[x.id]=x);
   const cm={}; (cal||[]).forEach(x=>cm[x.patient_id]=x);
+  return {ses,pm,cm};
+}
 
+/* Las alertas van arriba y con color: si hay que frenar antes de pinchar,
+   tiene que verse sin leer. El déficit de G6PD es lo más grave, porque
+   contraindica la megadosis; «no evaluado» es una advertencia, no un
+   impedimento, y por eso van en rojo y en ámbar respectivamente. */
+function infAvisos(p,c){
+  const g6=String(p.g6pd_status||'');
+  return (g6==='deficiente'
+      ? '<div class="hoy-av crit"><span>⚠</span><div><b>G6PD deficiente.</b> No infundir sin autorización del médico.</div></div>'
+      : (g6&&g6!=='normal'
+        ? '<div class="hoy-av warn"><span>⚠</span><div><b>'+esc(G6PD_LABEL[g6]||g6)+'.</b> Confirmar con el médico antes de infundir.</div></div>':''))+
+    (p.allergies
+      ? '<div class="hoy-av crit"><span>⚠</span><div><b>Alergias:</b> '+esc(p.allergies)+'</div></div>':'')+
+    (c.debe
+      ? '<div class="hoy-av warn"><span>📋</span><div><b>Toca el cuestionario de calidad de vida.</b> '+
+        (c.dias_desde!=null?'Hace '+c.dias_desde+' días del último.':'Todavía no hizo ninguno.')+'</div></div>':'');
+}
+
+function infCard(s,pm,cm){
+  const p=pm[s.patient_id]||{}, c=cm[s.patient_id]||{};
+  const dada=s.estado==='administrada';
+  const ml=vcMlTxt(s.vitc_dose_g);
+  const comps=(s.components||[]).map(x=>compLinea(x)).join('');
+  return '<div class="base inf-card'+(dada?' dada':'')+'" style="padding:16px">'+
+    '<div class="inf-h">'+
+      '<b>'+esc(p.full_name||'Paciente')+'</b>'+
+      '<span class="meta">'+String(s.hora||'').slice(0,5)+(p.hc_number!=null?' · HC '+p.hc_number:'')+'</span></div>'+
+    (dada?'<div class="meta" style="margin-bottom:10px">Ya administrada.</div>':infAvisos(p,c))+
+    '<div class="inf-dosis">'+
+      '<div class="n">'+(ml||'—')+'</div>'+
+      '<div class="meta">de la solución de vitamina C al '+esES(vcPct())+'%'+
+        (s.vitc_dose_g!=null?' · <b>'+esES(s.vitc_dose_g)+' g</b> indicados':'')+'</div>'+
+      '<div class="meta">'+esc(s.vehicle||'')+
+        (s.volume_ml?' '+esES(s.volume_ml)+' ml':'')+
+        (s.rate_gtt_min?' · '+esES(s.rate_gtt_min)+' gtt/min':'')+'</div>'+
+    '</div>'+ comps +
+    (s.nota?'<p class="meta" style="margin:10px 0 0;line-height:1.6"><b>Nota:</b> '+esc(s.nota)+'</p>':'')+
+    (dada?'':'<div class="savebar" style="margin-top:14px">'+
+      '<button class="btn primary sm" onclick="openPatient(\''+s.patient_id+'\',\'trat\')">Registrar en la ficha</button></div>')+
+  '</div>';
+}
+
+/* Inicio: solo el aviso. El detalle está en Infusiones y no se repite acá. */
+async function renderHoy(host){
+  host=host||$('inHoy'); if(!host) return;
+  const {ses,pm}=await infDia(ymd(new Date()), true);
+  if(!ses.length){ host.innerHTML=''; return; }
+  const chips=ses.map(s=>{
+    const p=pm[s.patient_id]||{};
+    return '<button class="inf-chip" onclick="navigate(\'infusiones\')">'+
+      '<b>'+String(s.hora||'').slice(0,5)+'</b> '+esc(lastNameOf(p.full_name||'Paciente'))+'</button>';
+  }).join('');
   host.innerHTML='<section class="card"><div class="sec">'+
-    '<div class="sec-h"><span class="sec-t">Para preparar hoy</span>'+
-      '<span class="meta">'+ses.length+' infusi'+(ses.length===1?'ón':'ones')+'</span></div>'+
-    '<div class="stack">'+ses.map(function(s){
-      const p=pm[s.patient_id]||{}, c=cm[s.patient_id]||{};
-      const ml=vcMlTxt(s.vitc_dose_g);
-      const g6=String(p.g6pd_status||'');
-      /* Las alertas van arriba y con color: si hay que frenar antes de pinchar,
-         tiene que verse sin leer. El déficit de G6PD es lo más grave, porque
-         contraindica la megadosis; «no evaluado» es una advertencia, no un
-         impedimento, y por eso van en rojo y en ámbar respectivamente. */
-      const avisos=
-        (g6==='deficiente'
-          ? '<div class="hoy-av crit"><span>⚠</span><div><b>G6PD deficiente.</b> No infundir sin autorización del médico.</div></div>'
-          : (g6&&g6!=='normal'
-            ? '<div class="hoy-av warn"><span>⚠</span><div><b>'+esc(G6PD_LABEL[g6]||g6)+'.</b> Confirmar con el médico antes de infundir.</div></div>':''))+
-        (p.allergies
-          ? '<div class="hoy-av crit"><span>⚠</span><div><b>Alergias:</b> '+esc(p.allergies)+'</div></div>':'')+
-        (c.debe
-          ? '<div class="hoy-av warn"><span>📋</span><div><b>Toca el cuestionario de calidad de vida.</b> '+
-            (c.dias_desde!=null?'Hace '+c.dias_desde+' días del último.':'Todavía no hizo ninguno.')+'</div></div>':'');
-      const comps=(s.components||[]).map(x=>'<div class="pl-comp"><span class="nm">'+esc(x.name)+'</span>'+
-        '<span class="ds">'+(x.dose!=null?esES(x.dose)+' '+esc(x.unit||''):'')+'</span></div>').join('');
-      return '<div class="base" style="padding:16px">'+
-        '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px">'+
-          '<b style="font-size:17px">'+esc(p.full_name||'Paciente')+'</b>'+
-          '<span class="meta">'+String(s.hora||'').slice(0,5)+(p.hc_number!=null?' · HC '+p.hc_number:'')+'</span></div>'+
-        avisos+
-        '<div style="text-align:center;padding:10px 0 14px;border-bottom:1px solid var(--div);margin-bottom:10px">'+
-          '<div style="font-size:38px;font-weight:700;letter-spacing:-.03em;line-height:1">'+
-            (ml||'—')+'</div>'+
-          '<div class="meta" style="margin-top:5px">de la solución de vitamina C'+
-            (s.vitc_dose_g!=null?' · equivale a <b>'+esES(s.vitc_dose_g)+' g</b>':'')+'</div>'+
-          '<div class="meta" style="margin-top:3px">'+esc(s.vehicle||'')+
-            (s.volume_ml?' '+esES(s.volume_ml)+' ml':'')+
-            (s.rate_gtt_min?' · '+esES(s.rate_gtt_min)+' gtt/min':'')+'</div>'+
-        '</div>'+ comps +
-        '<div class="savebar" style="margin-top:14px"><button class="btn primary sm" onclick="openPatient(\''+s.patient_id+'\',\'trat\')">Abrir la ficha para registrar</button></div>'+
-      '</div>';
-    }).join('')+'</div></div></section>';
+    '<div class="sec-h"><span class="sec-t">Infusiones de hoy</span>'+
+      '<span class="meta">'+ses.length+' por preparar</span></div>'+
+    '<div class="inf-chips">'+chips+'</div>'+
+    '<div class="savebar" style="margin-top:14px">'+
+      '<button class="btn primary sm" onclick="navigate(\'infusiones\')">Abrir la preparación</button></div>'+
+    '</div></section>';
+}
+
+async function renderInfusiones(){
+  const pg=$('page');
+  const f=infFecha(), hoy=ymd(new Date());
+  pg.innerHTML='<div class="loading">Cargando las infusiones del día…</div>';
+  const {ses,pm,cm}=await infDia(f,false);
+  const dadas=ses.filter(s=>s.estado==='administrada').length;
+  const faltan=ses.length-dadas;
+  pg.innerHTML=
+    '<div class="phead-page"><div><div class="eyebrow">Preparación</div>'+
+      '<h1>'+esc(infTitulo(f))+'</h1></div></div>'+
+    '<div class="inf-bar">'+
+      '<button class="btn sm" onclick="infCorrer(-1)" aria-label="Día anterior">‹</button>'+
+      '<input type="date" value="'+f+'" aria-label="Elegir el día" onchange="infIr(this.value)">'+
+      '<button class="btn sm" onclick="infCorrer(1)" aria-label="Día siguiente">›</button>'+
+      (f!==hoy?'<button class="linkbtn" onclick="infIr(\''+hoy+'\')">Volver a hoy</button>':'')+
+      '<span class="meta" style="margin-left:auto">'+
+        (ses.length? (faltan?faltan+' por preparar':'todas administradas')+
+          (dadas?' · '+dadas+' ya dada'+(dadas===1?'':'s'):'') : '')+'</span>'+
+    '</div>'+
+    (ses.length
+      ? '<div class="inf-grid">'+ses.map(s=>infCard(s,pm,cm)).join('')+'</div>'
+      : '<div class="empty" style="padding:34px 12px"><p>No hay infusiones planificadas para este día.</p>'+
+        '<p class="meta">Las sesiones salen del plan de cada paciente, en la pestaña Tratamiento de su ficha.</p></div>');
 }
 
 async function sesCancelar(){
@@ -6761,30 +6950,77 @@ function askChoice(o){
 function catField(id,key,label,val,type){
   const fid='cf_'+key+'_'+id;
   if(type==='check') return '<label class="cat-chk"><input type="checkbox" id="'+fid+'" '+(val?'checked':'')+'> '+label+'</label>';
-  return '<div class="field"><label for="'+fid+'">'+label+'</label><input id="'+fid+'"'+(type==='num'?' type="number" step="any" inputmode="decimal"':'')+(key==='unit'?' list="catUnits"':'')+(key==='cat'?' list="catCats"':'')+' value="'+esc(val??'')+'"></div>';
+  const vivo=(key==='conc'||key==='pres'||key==='unit'||key==='usual') ? ' oninput="catEq(\''+id+'\')"' : '';
+  return '<div class="field"><label for="'+fid+'">'+label+'</label><input id="'+fid+'"'+(type==='num'?' type="number" step="any" inputmode="decimal"':'')+(key==='unit'?' list="catUnits"':'')+(key==='cat'?' list="catCats"':'')+vivo+' value="'+esc(val??'')+'"></div>';
 }
 function catForm(c){
   const id=c?c.id:'new';
   return '<div class="grid g2">'+catField(id,'name','Nombre *',c&&c.name)+catField(id,'unit','Unidad *',c&&c.unit)+catField(id,'cat','Categoría',c&&c.category)+catField(id,'usual','Dosis habitual',c&&c.usual_dose,'num')+catField(id,'max','Dosis máxima (aviso)',c&&c.max_dose,'num')+'</div>'+
+    /* La concentración es lo que convierte la dosis indicada en los ml que la
+       enfermera carga, y cambia según el proveedor: por eso se carga acá y no
+       está escrita en el código. El volumen del envase sólo sirve para decir
+       cuántos frascos se abren. */
+    '<div class="base" style="padding:12px 14px;margin:4px 0 10px">'+
+      '<div style="font-weight:600;font-size:14px">Presentación del frasco</div>'+
+      '<div class="sub" style="margin:1px 0 10px">Con esto la enfermera ve los ml que tiene que cargar, en vez de tener que calcularlos.</div>'+
+      '<div class="grid g2">'+
+        catField(id,'conc','Concentración (% p/v)',c&&c.conc_pct,'num')+
+        catField(id,'pres','Volumen del envase (ml)',c&&c.pres_ml,'num')+
+      '</div>'+
+      '<div class="field"><label for="cf_prestxt_'+id+'">Si no es una solución, escribila</label>'+
+        '<input id="cf_prestxt_'+id+'" value="'+esc((c&&c.pres_txt)||'')+'" placeholder="sobre de 5 g, comprimido…"></div>'+
+      '<div class="meta" id="cf_eq_'+id+'" style="line-height:1.6"></div>'+
+    '</div>'+
     catField(id,'g6pd','Avisar G6PD (riesgo de hemólisis)',c&&c.g6pd_alert,'check')+
     '<div class="field"><label for="cf_notes_'+id+'">Observaciones (compatibilidad, preparación)</label><input id="cf_notes_'+id+'" value="'+esc((c&&c.notes)||'')+'"></div>';
+}
+/* Muestra la cuenta hecha mientras se escribe, con la dosis habitual o con un
+   ejemplo. Es la forma más rápida de darse cuenta de que se cargó 0,5 donde
+   iba 50: si la cuenta da un disparate, se ve en el momento. */
+function faltaConc(c){
+  if(Number(c.conc_pct)>0 || c.pres_txt) return false;
+  return EN_G[normTxt(c.unit)]!=null;          // sólo las que se indican en peso
+}
+function catEq(id){
+  const g=k=>{ const e=$('cf_'+k+'_'+id); return e?e.value.trim():''; };
+  const h=$('cf_eq_'+id); if(!h) return;
+  const pct=num(g('conc')), vol=num(g('pres')), u=g('unit')||'g';
+  if(!(pct>0)){ h.innerHTML=vol>0?'Envase de '+esES(vol)+' ml.':''; return; }
+  const dosis=num(g('usual')) || (normTxt(u)==='ml'?100:(normTxt(u)==='mg'?500:25));
+  const ml=mlDe(dosis,u,pct);
+  const nf=vol>0&&ml>0 ? Math.ceil(ml/vol-0.001) : 0;
+  const envases=nf ? ' · '+nf+(nf===1?' frasco':' frascos')+' de '+esES(vol)+' ml' : '';
+  h.innerHTML = ml==null
+    ? 'Con la unidad «'+esc(u)+'» no se puede pasar a ml. Usá g, mg, mcg o ml.'
+    : 'Al '+esES(pct)+'%, <b>'+esES(dosis)+' '+esc(u)+'</b> son <b>'+esES(ml)+' ml</b>'+envases+'.';
 }
 async function renderCatalogo(){
   const p=$('page'); p.innerHTML='<div class="loading">Cargando el catálogo…</div>';
   if(!can.catalog()){ p.innerHTML='<div class="callout"><p>El catálogo lo administra la dirección médica.</p></div>'; return; }
   await loadCatalog(true);
   const groups=[...new Set((CATALOG||[]).map(c=>c.category||'Otros'))].sort((a,b)=>(CAT_ORDER.indexOf(a)+99*(CAT_ORDER.indexOf(a)<0))-(CAT_ORDER.indexOf(b)+99*(CAT_ORDER.indexOf(b)<0)));
-  const itemHTML=c=>'<details class="cat-item"><summary><span class="cat-n"><b>'+esc(c.name)+'</b><span class="meta">'+esc(c.unit)+' · dosis habitual '+(c.usual_dose!=null?esc(c.usual_dose):'—')+(c.max_dose!=null?' · máx. '+esc(c.max_dose):'')+'</span></span>'+
-      (c.g6pd_alert?'<span class="tag warn">G6PD</span>':'')+(c.active?'':'<span class="tag">De baja</span>')+'</summary>'+
+  const itemHTML=c=>'<details class="cat-item"><summary><span class="cat-n"><b>'+esc(c.name)+
+      (Number(c.conc_pct)>0?' <span class="meta" style="font-weight:600">al '+esES(c.conc_pct)+'%</span>':'')+'</b>'+
+      '<span class="meta">'+esc(c.unit)+' · dosis habitual '+(c.usual_dose!=null?esc(c.usual_dose):'—')+(c.max_dose!=null?' · máx. '+esc(c.max_dose):'')+
+      (Number(c.pres_ml)>0?' · frasco de '+esES(c.pres_ml)+' ml':(c.pres_txt?' · '+esc(c.pres_txt):''))+'</span></span>'+
+      (c.g6pd_alert?'<span class="tag warn">G6PD</span>':'')+
+      (faltaConc(c)?'<span class="tag">falta la concentración</span>':'')+
+      (c.active?'':'<span class="tag">De baja</span>')+'</summary>'+
       '<div class="cat-form">'+catForm(c)+'<div class="cat-acts"><button class="btn primary sm" onclick="saveCatItem(\''+c.id+'\')">Guardar cambios</button>'+
       '<button class="btn sm'+(c.active?' dg':'')+'" onclick="toggleCatItem(\''+c.id+'\','+(!c.active)+')">'+(c.active?'Dar de baja':'Reactivar')+'</button></div></div></details>';
   const items=groups.map(g=>'<div class="tl-day">'+esc(g)+' · '+(CATALOG||[]).filter(c=>(c.category||'Otros')===g).length+'</div><section class="sheet cat-list">'+(CATALOG||[]).filter(c=>(c.category||'Otros')===g).map(itemHTML).join('')+'</section>').join('');
   const nameOf=id=>{ const c=catOf(id); return c?c.name:'(componente dado de baja)'; };
+  /* Sin concentración cargada no hay ml para mostrarle a la enfermera, así que
+     conviene que se vea cuántos faltan. Los que se dosifican en ml o en UI no
+     la necesitan: ahí la dosis ya está en lo que ella mide. */
+  const faltan=(CATALOG||[]).filter(c=>c.active&&faltaConc(c)).length;
   const tpls=(TEMPLATES||[]).map(t=>'<div class="entry"><div class="eh"><span class="au">'+esc(t.name)+'</span>'+(t.active?'':'<span class="tag">De baja</span>')+
       '<button class="btn sm'+(t.active?' dg':'')+'" style="margin-left:auto" onclick="toggleTpl(\''+t.id+'\','+(!t.active)+')">'+(t.active?'Dar de baja':'Reactivar')+'</button></div>'+
       '<p class="bd">'+esc((t.components||[]).map(c=>nameOf(c.component_id)+(c.dose!=null?' '+c.dose:'')).join(' · ')+([t.volume_ml?t.volume_ml+' ml':'', t.vehicle||'', t.rate_gtt_min?t.rate_gtt_min+' gtt/min':''].filter(Boolean).length?' · '+[t.volume_ml?t.volume_ml+' ml':'', t.vehicle||'', t.rate_gtt_min?t.rate_gtt_min+' gtt/min':''].filter(Boolean).join(' '):''))+'</p></div>').join('');
   p.innerHTML='<div class="phead-page"><div><div class="eyebrow">Gestión · dirección médica</div><h1>Catálogo de componentes</h1></div></div>'+
     '<div class="callout" style="margin-bottom:20px"><p>Lo que se elige al indicar una infusión: nadie escribe nombres ni unidades a mano. Un componente dado de baja no se borra; solo deja de ofrecerse. Cada cambio queda en la auditoría.</p></div>'+
+    (faltan?'<div class="callout warn" style="margin-bottom:20px"><p><b>'+faltan+' componente'+(faltan===1?'':'s')+' sin concentración.</b> '+
+      'Mientras no esté cargada, en la preparación del día aparece la dosis indicada pero no los ml, porque los ml dependen de a qué concentración viene el frasco de cada proveedor.</p></div>':'')+
     '<datalist id="catUnits"><option value="g"><option value="mg"><option value="mcg"><option value="mEq"><option value="UI"><option value="ml"><option value="ampolla"></datalist>'+
     '<datalist id="catCats">'+CAT_ORDER.map(x=>'<option value="'+x+'">').join('')+'</datalist>'+
     '<div class="stack">'+
@@ -6793,10 +7029,12 @@ async function renderCatalogo(){
       '<div class="sec-h" style="margin:10px 2px 0"><span class="sec-t">Plantillas de protocolo</span><span class="meta">Se crean al indicar una infusión, con «Guardar también como plantilla»</span></div>'+
       (tpls?'<section class="sheet">'+tpls+'</section>':'<div class="empty" style="padding:24px 12px"><p>Sin plantillas todavía.</p></div>')+
     '</div>';
+  (CATALOG||[]).forEach(c=>catEq(c.id)); catEq('new');
 }
 async function saveCatItem(id){
   const v=k=>{ const e=$('cf_'+k+'_'+id); return e?(e.type==='checkbox'?e.checked:e.value.trim()):null; };
-  const rec={name:v('name'), unit:v('unit'), category:v('cat')||'Otros', usual_dose:num(v('usual')), max_dose:num(v('max')), g6pd_alert:!!v('g6pd'), notes:v('notes')||null};
+  const rec={name:v('name'), unit:v('unit'), category:v('cat')||'Otros', usual_dose:num(v('usual')), max_dose:num(v('max')), g6pd_alert:!!v('g6pd'), notes:v('notes')||null,
+    conc_pct:num(v('conc')), pres_ml:num(v('pres')), pres_txt:v('prestxt')||null};
   if(!rec.name||!rec.unit){ toast('Completá nombre y unidad'); return; }
   if((CATALOG||[]).some(c=>c.id!==id && normTxt(c.name)===normTxt(rec.name))){ toast('Ya hay un componente con ese nombre en el catálogo'); return; }
   const q=id==='new' ? DB().from('infusion_components').insert(rec).select('id') : DB().from('infusion_components').update(Object.assign({updated_by:ME.user_id},rec)).eq('id',id).select('id');
