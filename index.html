@@ -2131,7 +2131,9 @@ async function pintarCaja(){
     '<div class="c"><div class="k">'+rot+' en Galicia</div><div class="v">'+negARS(c.banco)+'</div>'+
       '<div class="s">cobros y pagos electrónicos</div></div>'+
     '<div class="c tot"><div class="k">'+rot+' total</div><div class="v">'+negARS(c.total)+'</div>'+
-      '<div class="s">'+(firme?'desde la última conciliación':'desde el '+fmt(c.desde))+'</div></div>'+
+      '<div class="s">'+(!firme ? 'desde el '+fmt(c.desde)
+                        : c.ultima_conciliacion ? 'desde la última conciliación'
+                        : 'desde el saldo inicial')+'</div></div>'+
     (deuda>0?'<div class="c"><div class="k">Se les debe a los socios</div><div class="v">'+negARS(deuda)+'</div>'+
       '<div class="s">'+(Number(c.deuda_mati)>0?'Mati '+negARS(c.deuda_mati):'')+
       (Number(c.deuda_mati)>0&&Number(c.deuda_ivan)>0?' · ':'')+
